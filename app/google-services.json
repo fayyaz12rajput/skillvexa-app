@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "597708348079",
+    "project_id": "skillvexa-c14c3",
+    "storage_bucket": "skillvexa-c14c3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:597708348079:android:7a71b2fb510297f9aad25a",
+        "android_client_info": {
+          "package_name": "com.skillvexa.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "597708348079-rtamhnvbvb2u0crti9rr0ivv5iq22cua.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAgAefXMklmF8Fk3f44N9ztylycw_x6pwY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "597708348079-rtamhnvbvb2u0crti9rr0ivv5iq22cua.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
