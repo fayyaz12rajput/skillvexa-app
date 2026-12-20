@@ -42,3 +42,7 @@ footer{background:var(--navy);color:#c7d2fe;padding:44px 0 30px;margin-top:0}
 .foot a{color:#c7d2fe;display:block;margin:6px 0}.copy{border-top:1px solid rgba(255,255,255,.18);margin-top:28px;padding-top:18px;font-size:14px}
 @media(max-width:860px){.hero-grid{grid-template-columns:1fr}.hero-card{max-width:420px}.grid,.grid4,.steps{grid-template-columns:1fr 1fr}.langs{grid-template-columns:repeat(2,1fr)}.links{gap:12px}.links a{font-size:14px}}
 @media(max-width:520px){.grid,.grid4,.steps,.langs{grid-template-columns:1fr}.nav{gap:10px}.brand{font-size:19px}.links a{font-size:13px}section{padding:42px 0}.hero{padding:44px 0}}
+.brand .wordmark{width:auto;height:50px;border-radius:8px;object-fit:contain}
+.foot-logo{width:270px;max-width:80vw;height:auto;background:#fff;border-radius:12px;padding:6px;display:block;margin-bottom:12px}
+.hero h1{font-size:clamp(1.05rem,4.2vw,2.9rem)}
+@media(max-width:520px){.brand .wordmark{height:38px}.brand img{width:34px;height:34px}}
