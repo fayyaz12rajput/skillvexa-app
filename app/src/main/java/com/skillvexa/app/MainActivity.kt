@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
         Analytics.screen(when (screen) {
             Screen.Splash -> "splash"; Screen.Auth -> "auth"; Screen.Profile -> "profile"
             Screen.Home -> "home"; Screen.Enrolled -> "enrolled"; Screen.Settings -> "settings"
-            Screen.Categories -> "categories"; Screen.Menu -> "menu"; is Screen.Info -> "info_${screen.page}"
+            Screen.Categories -> "categories"; Screen.Menu -> "menu"; is Screen.Info -> "info"
             is Screen.Detail -> "course_detail"; is Screen.Player -> "player"
             is Screen.Quiz -> "quiz"; is Screen.AiChat -> "ai_tutor"
         })
