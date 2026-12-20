@@ -111,3 +111,4 @@ Publish privacy policy at a public URL before Play submission.
 - Info pages in simple English/Roman Urdu: About, How to Learn, How to
   Enroll, Quiz System, Login System, Search System, Help/FAQ, Contact
   (mfayyazrajput1@gmail.com). Privacy/Terms open published web pages.
+
