@@ -1,0 +1,329 @@
+package com.skillvexa.app
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Color as AndroidColor
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdLoader
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.nativead.MediaView
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdOptions
+import com.google.android.gms.ads.nativead.NativeAdView
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.ump.ConsentDebugSettings
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
+
+/**
+ * Skillvexa AdMob — 5 ad unit types (Fayyaz, 2026-12-20):
+ *  1. BANNER       (adaptive banner)        Home + other pages + Enrolled
+ *  2. SQUARE       (medium rectangle 300x250) Home + Enrolled
+ *  3. NATIVE       (native advanced)        Enrolled list (multiple ads)
+ *  4. INTERSTITIAL (video complete -> ad -> next video; 10-15s typical)
+ *  5. REWARDED     (course 100% complete -> ad -> final quiz; ~30s typical)
+ *
+ * Real unit IDs come from CI secrets / gradle properties via BuildConfig
+ * (ADMOB_BANNER_ID, ADMOB_SQUARE_ID, ADMOB_NATIVE_ID,
+ *  ADMOB_INTERSTITIAL_ID, ADMOB_REWARDED_ID; app id via ADMOB_APP_ID
+ *  manifest placeholder). When a real ID is blank — and always in DEBUG
+ * builds — Google's official TEST ad unit IDs are used, so no fake/real
+ * ID is ever hardcoded and own ads are never clicked in testing.
+ * Ad length is decided by Google/the advertiser, not the app.
+ */
+object AdUnits {
+    // Google official sample/test IDs (developers.google.com/admob/android/test-ads)
+    private const val TEST_BANNER = "ca-app-pub-3940256099942544/6300978111"
+    private const val TEST_INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712"
+    private const val TEST_REWARDED = "ca-app-pub-3940256099942544/5224354917"
+    private const val TEST_NATIVE = "ca-app-pub-3940256099942544/2247696110"
+
+    private fun pick(real: String, test: String) =
+        if (BuildConfig.DEBUG || real.isBlank()) test else real
+
+    val banner get() = pick(BuildConfig.ADMOB_BANNER_ID, TEST_BANNER)
+    // Medium-rectangle uses its own unit in production; Google's test banner
+    // unit also serves 300x250, so it is the test fallback for square too.
+    val square get() = pick(BuildConfig.ADMOB_SQUARE_ID, TEST_BANNER)
+    val native get() = pick(BuildConfig.ADMOB_NATIVE_ID, TEST_NATIVE)
+    val interstitial get() = pick(BuildConfig.ADMOB_INTERSTITIAL_ID, TEST_INTERSTITIAL)
+    val rewarded get() = pick(BuildConfig.ADMOB_REWARDED_ID, TEST_REWARDED)
+}
+
+object Ads {
+    private var initialized = false
+
+    /** UMP consent first (EEA/UK), then Mobile Ads init. Safe to call once. */
+    fun init(activity: Activity) {
+        if (initialized) return
+        initialized = true
+        val params = ConsentRequestParameters.Builder().apply {
+            if (BuildConfig.DEBUG) setConsentDebugSettings(
+                ConsentDebugSettings.Builder(activity).build()
+            )
+        }.build()
+        val consentInfo: ConsentInformation =
+            UserMessagingPlatform.getConsentInformation(activity)
+        consentInfo.requestConsentInfoUpdate(activity, params, {
+            UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
+                if (consentInfo.canRequestAds()) startSdk(activity)
+            }
+            if (consentInfo.canRequestAds()) startSdk(activity)
+        }, {
+            // Consent update failed: still init; SDK serves non-personalized/limited ads.
+            startSdk(activity)
+        })
+        if (consentInfo.canRequestAds()) startSdk(activity)
+    }
+
+    /** UMP privacy options (GDPR/US states) — Settings entry point. */
+    fun showPrivacyOptions(activity: Activity) {
+        try {
+            UserMessagingPlatform.showPrivacyOptionsForm(activity) { }
+        } catch (e: Exception) { }
+    }
+
+    private var sdkStarted = false
+    private fun startSdk(context: Context) {
+        if (sdkStarted) return
+        sdkStarted = true
+        MobileAds.initialize(context.applicationContext) {
+            InterstitialAds.preload(context.applicationContext)
+            RewardedAds.preload(context.applicationContext)
+        }
+    }
+}
+
+/** Adaptive banner. Placed in normal layout flow, never over the player. */
+@Composable
+fun BannerAd(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val adView = remember {
+        AdView(ctx).apply {
+            adUnitId = AdUnits.banner
+            adListener = Analytics.adListener("banner")
+            setAdSize(AdSize.BANNER)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            loadAd(AdRequest.Builder().build())
+        }
+    }
+    DisposableEffect(adView) { onDispose { adView.destroy() } }
+    Box(modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+        AndroidView(factory = { adView })
+    }
+}
+
+/** Square box ad: medium rectangle 300x250 (1:1-style box on Home). */
+@Composable
+fun SquareAd(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val adView = remember {
+        AdView(ctx).apply {
+            adUnitId = AdUnits.square
+            adListener = Analytics.adListener("square")
+            setAdSize(AdSize.MEDIUM_RECTANGLE)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            loadAd(AdRequest.Builder().build())
+        }
+    }
+    DisposableEffect(adView) { onDispose { adView.destroy() } }
+    Box(modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+        AndroidView(factory = { adView })
+    }
+}
+
+/**
+ * Native ad with clear "Ad" label, headline, body, media, icon and CTA,
+ * registered with NativeAdView as AdMob policy requires.
+ */
+@Composable
+fun NativeAdBox(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    var nativeAd by remember { mutableStateOf<NativeAd?>(null) }
+    DisposableEffect(Unit) {
+        val loader = AdLoader.Builder(ctx, AdUnits.native)
+            .forNativeAd { ad -> nativeAd = ad }
+            .withNativeAdOptions(NativeAdOptions.Builder().build())
+            .withAdListener(object : AdListener() {
+                override fun onAdFailedToLoad(error: LoadAdError) { nativeAd = null }
+                override fun onAdImpression() { Analytics.adEvent("native", "impression") }
+                override fun onAdClicked() { Analytics.adEvent("native", "click") }
+            })
+            .build()
+        loader.loadAd(AdRequest.Builder().build())
+        onDispose { nativeAd?.destroy() }
+    }
+    val ad = nativeAd ?: return
+    Box(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        AndroidView(factory = { context ->
+            val adView = NativeAdView(context)
+            val root = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(24, 16, 24, 16)
+                setBackgroundColor(AndroidColor.parseColor("#F8FAFC"))
+            }
+            val label = TextView(context).apply {
+                text = "Ad"; textSize = 11f; setTextColor(AndroidColor.parseColor("#635BEB"))
+            }
+            val headline = TextView(context).apply {
+                text = ad.headline; textSize = 16f
+                setTextColor(AndroidColor.parseColor("#172554"))
+            }
+            val body = TextView(context).apply {
+                text = ad.body ?: ""; textSize = 13f
+                setTextColor(AndroidColor.parseColor("#111827"))
+            }
+            val media = MediaView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 360
+                )
+            }
+            val icon = ImageView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(96, 96)
+                ad.icon?.drawable?.let { setImageDrawable(it) }
+            }
+            val cta = Button(context).apply {
+                text = ad.callToAction ?: "Open"
+                gravity = Gravity.CENTER
+            }
+            root.addView(label); root.addView(headline); root.addView(body)
+            root.addView(media); root.addView(icon); root.addView(cta)
+            adView.addView(root)
+            adView.headlineView = headline
+            adView.bodyView = body
+            adView.mediaView = media
+            adView.iconView = icon
+            adView.callToActionView = cta
+            adView.setNativeAd(ad)
+            adView
+        }, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * Interstitial after a completed video, before the next video opens.
+ * Frequency cap: at most 1 interstitial per 3 minutes (policy/user
+ * protection — short videos back-to-back do not each force an ad).
+ * onDone always runs: after ad close, on load/show failure, or when capped.
+ */
+object InterstitialAds {
+    private var ad: InterstitialAd? = null
+    private var loading = false
+    private var lastShownAt = 0L
+    private const val CAP_MS = 3 * 60 * 1000L
+
+    fun preload(context: Context) {
+        if (ad != null || loading) return
+        loading = true
+        InterstitialAd.load(context, AdUnits.interstitial, AdRequest.Builder().build(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(loaded: InterstitialAd) { ad = loaded; loading = false }
+                override fun onAdFailedToLoad(error: LoadAdError) { ad = null; loading = false }
+            })
+    }
+
+    fun showAfterVideo(activity: Activity, onDone: () -> Unit) {
+        val now = System.currentTimeMillis()
+        val current = ad
+        if (current == null || now - lastShownAt < CAP_MS) {
+            preload(activity.applicationContext)
+            onDone()
+            return
+        }
+        ad = null
+        lastShownAt = now
+        current.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdImpression() { Analytics.adEvent("interstitial", "impression") }
+            override fun onAdClicked() { Analytics.adEvent("interstitial", "click") }
+            override fun onAdDismissedFullScreenContent() {
+                preload(activity.applicationContext); onDone()
+            }
+            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                preload(activity.applicationContext); onDone()
+            }
+        }
+        current.show(activity)
+    }
+}
+
+/**
+ * Rewarded ad when a course reaches 100%, before the final quiz opens.
+ * onDone always runs (reward earned, ad closed early, or load failure),
+ * so the learner is never blocked from the quiz.
+ */
+object RewardedAds {
+    private var ad: RewardedAd? = null
+    private var loading = false
+
+    fun preload(context: Context) {
+        if (ad != null || loading) return
+        loading = true
+        RewardedAd.load(context, AdUnits.rewarded, AdRequest.Builder().build(),
+            object : RewardedAdLoadCallback() {
+                override fun onAdLoaded(loaded: RewardedAd) { ad = loaded; loading = false }
+                override fun onAdFailedToLoad(error: LoadAdError) { ad = null; loading = false }
+            })
+    }
+
+    fun showCourseComplete(activity: Activity, onDone: () -> Unit) {
+        val current = ad
+        if (current == null) {
+            preload(activity.applicationContext)
+            onDone()
+            return
+        }
+        ad = null
+        var done = false
+        fun finish() { if (!done) { done = true; preload(activity.applicationContext); onDone() } }
+        current.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdImpression() { Analytics.adEvent("rewarded", "impression") }
+            override fun onAdClicked() { Analytics.adEvent("rewarded", "click") }
+            override fun onAdDismissedFullScreenContent() = finish()
+            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) = finish()
+        }
+        current.show(activity) { /* reward earned; quiz opens on dismiss via finish() */ }
+    }
+}
+
+/** Small label helper so ad areas are never confused with course content. */
+@Composable
+fun AdLabel() {
+    Text("Advertisement", color = Color.Gray, fontSize = 10.sp)
+}

@@ -1,0 +1,6 @@
+# Host this file as app-ads.txt at the ROOT of the developer website listed
+# on the Play Store listing (e.g. https://your-developer-site/app-ads.txt).
+# Replace the publisher ID with the real AdMob publisher ID from
+# AdMob console -> Apps -> Skillvexa -> App settings. Do not publish the
+# placeholder. Skillvexa currently has no real ID in code (test IDs only).
+google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0

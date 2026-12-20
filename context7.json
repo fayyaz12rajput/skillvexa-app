@@ -1,0 +1,14 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Skillvexa",
+  "description": "Skillvexa Android learning app (Kotlin + Jetpack Compose): worldwide YouTube playlist courses in English, Hindi, Urdu, Arabic and Spanish, with enroll, progress, final quiz, AI Tutor, AdMob ads and Firebase Analytics.",
+  "branch": "main",
+  "folders": ["docs"],
+  "excludeFolders": ["app/build", "build", ".gradle"],
+  "excludeFiles": ["gradlew", "gradlew.bat", "gradle-wrapper.jar"],
+  "rules": [
+    "Courses are YouTube playlists credited to their channel and played only via the official YouTube IFrame embed",
+    "Never hardcode API keys or ad unit IDs; use CI secrets and BuildConfig",
+    "Analytics events must never contain name, email or AI question text"
+  ]
+}
