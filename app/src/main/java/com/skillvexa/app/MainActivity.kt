@@ -9,15 +9,19 @@ import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.CookieManager
+import android.webkit.WebSettings
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.browser.customtabs.CustomTabsIntent
 import coil.compose.AsyncImage
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -97,6 +103,7 @@ class MainActivity : ComponentActivity() {
     var homeCat by remember { mutableStateOf("All") }
     var homeLang by remember { mutableStateOf("All") }
     var homeNonce by remember { mutableStateOf(0) }
+    var detailFromEnrolled by remember { mutableStateOf(false) }
     fun logout() { try { FirebaseAuth.getInstance().signOut() } catch (e: Exception) {}; store.email = ""; store.guest = false; screen = Screen.Auth }
     val nav = NavActions(
         home = { screen = Screen.Home },
@@ -138,7 +145,48 @@ class MainActivity : ComponentActivity() {
             is Screen.Quiz -> "quiz"; is Screen.AiChat -> "ai_tutor"
         })
     }
-    Surface(Modifier.fillMaxSize(), color = Color.White) {
+    // Android back button: step back inside the app; exit only from Home/Auth/Splash.
+    BackHandler(enabled = screen !is Screen.Home && screen !is Screen.Auth && screen !is Screen.Splash) {
+        screen = when (val s = screen) {
+            is Screen.Player -> Screen.Detail(s.course)
+            is Screen.Quiz -> Screen.Detail(s.course)
+            is Screen.Detail -> if (detailFromEnrolled) Screen.Enrolled else Screen.Home
+            is Screen.Info -> Screen.Menu
+            Screen.Settings -> Screen.Menu
+            Screen.Profile -> Screen.Auth
+            else -> Screen.Home
+        }
+    }
+    // Swipe left/right between the five main sections, synced with bottom nav.
+    val mainIndex = when (val s = screen) {
+        Screen.Home -> 0
+        Screen.Categories -> 1
+        Screen.Enrolled -> 2
+        is Screen.AiChat -> if (s.courseTitle.isBlank()) 3 else -1
+        Screen.Menu -> 4
+        else -> -1
+    }
+    fun goMain(index: Int) {
+        screen = when (index) {
+            0 -> Screen.Home
+            1 -> Screen.Categories
+            2 -> Screen.Enrolled
+            3 -> Screen.AiChat("", "", "")
+            else -> Screen.Menu
+        }
+    }
+    val swipeModifier = if (mainIndex >= 0) Modifier.pointerInput(mainIndex) {
+        var totalDrag = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { totalDrag = 0f },
+            onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+            onDragEnd = {
+                if (totalDrag < -140f && mainIndex < 4) goMain(mainIndex + 1)
+                else if (totalDrag > 140f && mainIndex > 0) goMain(mainIndex - 1)
+            }
+        )
+    } else Modifier
+    Surface(Modifier.fillMaxSize().then(swipeModifier), color = Color.White) {
         when (val s = screen) {
             Screen.Splash -> Splash()
             Screen.Auth -> AuthScreen(store,
@@ -148,7 +196,7 @@ class MainActivity : ComponentActivity() {
             Screen.Home -> HomeScreen(store, enrollments, nav,
                 presetQuery = homeQuery, presetCat = homeCat, presetLang = homeLang, presetNonce = homeNonce,
                 onLangChange = { homeLang = it },
-                onCourse = { screen = Screen.Detail(it) })
+                onCourse = { detailFromEnrolled = false; screen = Screen.Detail(it) })
             Screen.Categories -> CategoriesScreen(store, nav, homeLang) { homeLang = it }
             Screen.Menu -> MenuScreen(store, nav)
             is Screen.Info -> InfoScreen(s.page, onBack = { screen = Screen.Menu })
@@ -157,9 +205,9 @@ class MainActivity : ComponentActivity() {
                 onDeleted = { enrollments = mutableMapOf(); screen = Screen.Auth },
                 onLogout = { logout() })
             Screen.Enrolled -> EnrolledScreen(store, nav, enrollments, onBack = { screen = Screen.Home },
-                onCourse = { e -> screen = Screen.Detail(Course(e.playlistId, e.title, e.channel, "", e.thumbnail, "", emptyList(), e.total)) })
+                onCourse = { e -> detailFromEnrolled = true; screen = Screen.Detail(Course(e.playlistId, e.title, e.channel, "", e.thumbnail, "", emptyList(), e.total)) })
             is Screen.Detail -> DetailScreen(s.course, enrollments,
-                onBack = { screen = Screen.Home },
+                onBack = { screen = if (detailFromEnrolled) Screen.Enrolled else Screen.Home },
                 onEnroll = { c, total ->
                     val m = store.enrollments()
                     if (!m.containsKey(c.playlistId)) m[c.playlistId] =
@@ -183,7 +231,7 @@ class MainActivity : ComponentActivity() {
                     val m = store.enrollments(); val e = m[s.course.playlistId]
                     if (e != null) { m[s.course.playlistId] = e.copy(quizScore = score); saveEnroll(m) }
                 })
-            is Screen.AiChat -> AiChatScreen(s.courseTitle, s.channel, s.videoTitle, onBack = { screen = Screen.Home })
+            is Screen.AiChat -> AiChatScreen(s.courseTitle, s.channel, s.videoTitle, nav = if (s.courseTitle.isBlank()) nav else null, onBack = { screen = Screen.Home })
         }
     }
 }
@@ -314,7 +362,7 @@ class MainActivity : ComponentActivity() {
             IconButton(onClick = nav.ai) { Icon(Icons.Default.SmartToy, "AI Tutor", tint = Purple) }
             IconButton(onClick = nav.enrolled) { Icon(Icons.Default.School, "Enrolled", tint = Purple) }
         })
-    }, bottomBar = { BottomNav("home", nav) }) { pad ->
+    }, bottomBar = { Column { BannerAd(); BottomNav("home", nav) } }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 // Slim website-style search bar at the very top, above the hero banner.
@@ -483,13 +531,13 @@ private fun loadYouTubeEmbed(view: WebView, videoId: String) {
         <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
         <style>html,body{margin:0;padding:0;background:#000;height:100%}
         iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style></head>
-        <body><iframe src="https://www.youtube.com/embed/$videoId?rel=0&playsinline=1&origin=https://fayyaz12rajput.github.io"
+        <body><iframe src="https://www.youtube-nocookie.com/embed/$videoId?rel=0&playsinline=1&modestbranding=1"
         title="YouTube video player" frameborder="0"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></body></html>
     """.trimIndent()
     view.loadDataWithBaseURL(
-        "https://fayyaz12rajput.github.io/skillvexa-app/", html, "text/html", "UTF-8", null)
+        "https://www.youtube-nocookie.com/", html, "text/html", "UTF-8", null)
 }
 
 /**
@@ -538,6 +586,14 @@ private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                    try {
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    } catch (e: Exception) { }
                     setBackgroundColor(android.graphics.Color.BLACK)
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
@@ -570,7 +626,23 @@ private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
                 }
             }, update = { view ->
                 if (view.tag != lesson.videoId) { view.tag = lesson.videoId; loadYouTubeEmbed(view, lesson.videoId) }
-            }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)))
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)))
+            Spacer(Modifier.height(10.dp))
+            val watchCtx = LocalContext.current
+            Button(onClick = {
+                val url = "https://www.youtube.com/watch?v=" + lesson.videoId
+                try {
+                    CustomTabsIntent.Builder().setShowTitle(true).build()
+                        .launchUrl(watchCtx, Uri.parse(url))
+                } catch (e: Exception) {
+                    try { watchCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e2: Exception) { }
+                }
+            }, Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF0000))) {
+                Icon(Icons.Default.PlayCircle, null, tint = Color.White)
+                Spacer(Modifier.width(8.dp))
+                Text("Watch on YouTube", color = Color.White, fontWeight = FontWeight.Bold)
+            }
             Spacer(Modifier.height(12.dp))
             Text("${index + 1} / ${lessons.size}", color = Purple, fontWeight = FontWeight.Bold)
             Text(lesson.title, fontWeight = FontWeight.Bold, color = Navy, fontSize = 18.sp)
@@ -676,7 +748,7 @@ private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
 private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().count { pred(it.index, it.value) }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun AiChatScreen(courseTitle: String, channel: String, videoTitle: String, onBack: () -> Unit) {
+@Composable fun AiChatScreen(courseTitle: String, channel: String, videoTitle: String, nav: NavActions? = null, onBack: () -> Unit) {
     var input by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     var messages by remember(courseTitle, videoTitle) {
         mutableStateOf(listOf(ChatMsg(false,
@@ -687,6 +759,7 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
     Scaffold(topBar = { TopAppBar(title = { Text("AI Tutor", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) },
         bottomBar = {
+            Column {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, placeholder = { Text("Type your question…") }, singleLine = true, modifier = Modifier.weight(1f), enabled = !busy)
                 Spacer(Modifier.width(8.dp))
@@ -698,6 +771,8 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
                         messages = messages + ChatMsg(false, ans); busy = false
                     }
                 }, enabled = !busy) { Icon(Icons.Default.Send, "Send") }
+            }
+            if (nav != null) BottomNav("ai", nav)
             }
         }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

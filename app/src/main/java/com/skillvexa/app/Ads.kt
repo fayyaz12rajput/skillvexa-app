@@ -123,6 +123,11 @@ object Ads {
             startSdk(activity)
         })
         if (consentInfo.canRequestAds()) startSdk(activity)
+        // Safety net: if the consent update hangs, re-check after 4s so the
+        // SDK still starts wherever consent allows ads (e.g. non-EEA).
+        mainHandler.postDelayed({
+            if (consentInfo.canRequestAds()) startSdk(activity)
+        }, 4_000)
     }
 
     /** UMP privacy options (GDPR/US states) — Settings entry point. */
@@ -194,8 +199,12 @@ private fun AdViewBox(unitId: String, size: AdSize, type: String, modifier: Modi
     LaunchedEffect(ready, attempt) {
         if (ready) adView.loadAd(AdRequest.Builder().build())
     }
-    Box(modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-        AndroidView(factory = { adView })
+    val boxModifier = if (size == AdSize.BANNER)
+        modifier.fillMaxWidth().height(54.dp).padding(vertical = 2.dp)
+    else modifier.fillMaxWidth().padding(vertical = 4.dp)
+    Box(boxModifier, contentAlignment = Alignment.Center) {
+        AndroidView(factory = { adView },
+            modifier = if (size == AdSize.BANNER) Modifier.fillMaxWidth().height(50.dp) else Modifier)
     }
 }
 
