@@ -210,6 +210,10 @@ private fun AdViewBox(unitId: String, size: AdSize, type: String, modifier: Modi
         onDispose { adView.destroy() }
     }
     LaunchedEffect(ready, attempt) {
+        // Expand before every retry: AdMob will not fill/render an AdView
+        // clipped to 0 height, so collapsing on no-fill made retries
+        // fail forever and banners never appeared.
+        if (attempt > 0) failed = false
         if (ready) adView.loadAd(AdRequest.Builder().build())
     }
     // If nothing has filled within 10s (SDK/consent delay or slow

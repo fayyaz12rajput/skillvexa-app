@@ -678,7 +678,7 @@ private class PlayerBridge(
 
 /**
  * Loads the official YouTube IFrame API player full-frame inside the
- * WebView. Base URL and origin are both https://www.youtube.com so the
+ * WebView. Base URL is the Skillvexa site and origin its domain so the
  * embed is not rejected (Error 153 / black screen) the way a bare
  * loadUrl(embed) or a mismatched origin is. Ready/error are reported
  * through the JS bridge so the UI can show loading/error text.
@@ -687,6 +687,7 @@ private fun loadYouTubeEmbed(view: WebView, videoId: String) {
     val html = """
         <!DOCTYPE html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+        <meta name="referrer" content="strict-origin-when-cross-origin">
         <style>*{margin:0;padding:0;box-sizing:border-box}
         html,body{margin:0;padding:0;background:#000;width:100%;height:100%;overflow:hidden}
         body{position:fixed;top:0;left:0;right:0;bottom:0}
@@ -695,22 +696,22 @@ private fun loadYouTubeEmbed(view: WebView, videoId: String) {
         <body><div id="player"></div>
         <script src="https://www.youtube.com/iframe_api"></script>
         <script>
-        var done=false;
+        var done=false;var pstate=-1;var readyAt=0;
         function onYouTubeIframeAPIReady(){
           new YT.Player('player',{
             width:'100%',height:'100%',videoId:'$videoId',
-            playerVars:{autoplay:1,mute:0,playsinline:1,rel:0,fs:1,enablejsapi:1,origin:'https://www.youtube.com'},
+            host:'https://www.youtube.com',playerVars:{autoplay:1,mute:0,playsinline:1,rel:0,fs:1,enablejsapi:1,origin:'https://fayyaz12rajput.github.io'},
             events:{
-              onReady:function(e){done=true;try{e.target.unMute();e.target.setVolume(100);e.target.playVideo();}catch(err){}Android.ready();},
-              onStateChange:function(e){if(e.data===0){Android.ended();}},
+              onReady:function(e){done=true;readyAt=Date.now();setTimeout(function(){if(pstate!==1&&pstate!==3){Android.error('152');}},8000);try{e.target.unMute();e.target.setVolume(100);e.target.playVideo();}catch(err){}Android.ready();},
+              onStateChange:function(e){pstate=e.data;if(e.data===0){Android.ended();}},
               onError:function(e){done=true;Android.error(''+e.data);}
             }});
         }
-        setTimeout(function(){if(!done){Android.error('timeout');}},15000);
+        setTimeout(function(){if(!done){Android.error('152');}},12000);
         </script></body></html>
     """.trimIndent()
     view.loadDataWithBaseURL(
-        "https://www.youtube.com", html, "text/html", "UTF-8", null)
+        "https://fayyaz12rajput.github.io/skillvexa-app/", html, "text/html", "UTF-8", null)
 }
 
 /**
@@ -874,7 +875,7 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
                         // 101/150/152 = owner disabled embedding:
                         // fall back to the in-app watch page (same
                         // WebView, stays inside Skillvexa).
-                        if (code in listOf("101", "150", "152")) {
+                        if (code.filter { it.isDigit() } in listOf("101", "150", "152")) {
                             fallback = true; playerState = "fallback"
                         } else if (playerState != "ready" && playerState != "fallback") playerState = "error"
                     } },
