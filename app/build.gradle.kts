@@ -17,8 +17,8 @@ android {
         applicationId = "com.skillvexa.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 7
+        versionName = "1.6"
         // YouTube Data API v3 key via -PYOUTUBE_API_KEY=... (CI secret). Empty = seed courses only.
         buildConfigField("String", "YOUTUBE_API_KEY", "\"${project.findProperty("YOUTUBE_API_KEY") ?: ""}\"")
         // Google Sign-In web client id via -PGOOGLE_WEB_CLIENT_ID=... (from Firebase console).
