@@ -1,0 +1,29 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://fayyaz12rajput.github.io/skillvexa-app/.well-known/api-catalog",
+      "service-desc": [
+        {
+          "href": "https://fayyaz12rajput.github.io/skillvexa-app/openapi.json",
+          "type": "application/vnd.oai.openapi+json;version=3.1"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://fayyaz12rajput.github.io/skillvexa-app/api.md",
+          "type": "text/markdown"
+        },
+        {
+          "href": "https://fayyaz12rajput.github.io/skillvexa-app/llms.txt",
+          "type": "text/plain"
+        }
+      ],
+      "status": [
+        {
+          "href": "https://fayyaz12rajput.github.io/skillvexa-app/version.json",
+          "type": "application/json"
+        }
+      ]
+    }
+  ]
+}
