@@ -389,7 +389,8 @@ fun InfoScreen(page: String, onBack: () -> Unit) {
             else -> ""
         }
         if (url.isNotBlank()) {
-            try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { }
+            // Primary page, redirect to fallback source if it cannot open.
+            Fallback.openFirst(ctx, if (page == "privacy") Urls.PRIVACY else Urls.TERMS, titleFor(page))
         }
     }
     val (title, body) = MenuData.pages[page] ?: when (page) {
@@ -416,13 +417,12 @@ fun InfoScreen(page: String, onBack: () -> Unit) {
             }
             item { Text(body, color = Charcoal, lineHeight = 22.sp) }
             if (page == "contact") item {
-                Button(onClick = {
-                    try {
-                        ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:mfayyazrajput1@gmail.com")))
-                    } catch (e: Exception) { }
-                }, Modifier.fillMaxWidth().height(50.dp)) { Text("Send Email") }
+                Button(onClick = { Fallback.openEmail(ctx, "mfayyazrajput1@gmail.com") },
+                    Modifier.fillMaxWidth().height(50.dp)) { Text("Send Email") }
             }
             item { BannerAd() }
         }
     }
 }
+
+private fun titleFor(page: String) = if (page == "privacy") "Privacy Policy" else "Terms"

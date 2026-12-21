@@ -123,11 +123,20 @@ object Seed {
 object YouTubeApi {
     private val client = OkHttpClient()
     val hasKey get() = BuildConfig.YOUTUBE_API_KEY.isNotBlank()
-    private fun get(url: String): JSONObject? = try {
-        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-            if (!r.isSuccessful) null else JSONObject(r.body?.string() ?: "{}")
+    /** GET with one automatic retry on connection / server failure. */
+    private fun get(url: String): JSONObject? {
+        repeat(2) { attempt ->
+            try {
+                client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                    if (r.isSuccessful) return JSONObject(r.body?.string() ?: "{}")
+                    if (r.code < 500) return null // client error: retry will not help
+                }
+            } catch (e: Exception) {
+                if (attempt == 1) return null
+            }
         }
-    } catch (e: Exception) { null }
+        return null
+    }
 
     private fun langCode(language: String) = when (language) {
         "Hindi" -> "hi"; "Urdu" -> "ur"; "Arabic" -> "ar"; "Spanish" -> "es"; else -> "en"
@@ -172,7 +181,12 @@ object YouTubeApi {
     /** Resolve a search-resolved seed entry to its real playlist (first live result). */
     fun resolveCourse(course: Course): Course {
         if (!course.isSearchResolved || !hasKey) return course
+        // Fallback chain: exact query -> title + channel -> category query.
+        // If every search fails, return the seed course so the screen
+        // shows a clear message with Retry instead of a blank page.
         val found = searchPlaylists(course.searchQuery, course.category, course.language).courses.firstOrNull()
+            ?: searchPlaylists("${course.title} ${course.channel}", course.category, course.language).courses.firstOrNull()
+            ?: searchPlaylists(Seed.categoryQueries[course.category] ?: course.title, course.category, course.language).courses.firstOrNull()
             ?: return course
         return found.copy(
             title = course.title, category = course.category, language = course.language,

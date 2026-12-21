@@ -19,6 +19,18 @@ object AiTutor {
 
     fun ask(question: String, courseTitle: String, channel: String, videoTitle: String): String {
         if (!configured) return "AI Tutor is not set up yet. Please try again later."
+        // Retry once on a connection/server failure before giving up.
+        val first = askOnce(question, courseTitle, channel, videoTitle)
+        return if (first.startsWith("Connection problem") || first.contains("server error"))
+            askOnce(question, courseTitle, channel, videoTitle).let {
+                if (it.startsWith("Connection problem") || it.contains("server error"))
+                    "AI Tutor could not connect. Please check your internet connection and ask again."
+                else it
+            }
+        else first
+    }
+
+    private fun askOnce(question: String, courseTitle: String, channel: String, videoTitle: String): String {
         return try {
             val body = JSONObject()
                 .put("question", question).put("courseTitle", courseTitle)

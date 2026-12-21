@@ -85,13 +85,23 @@ sealed interface Screen {
 }
 
 class MainActivity : ComponentActivity() {
+    // Deep link waiting to be opened (skillvexa:// or website link).
+    private val deepLink = mutableStateOf<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DailyReminderWorker.schedule(this)
-        Analytics.init(this)
-        Analytics.appOpen()
-        Ads.init(this)
-        setContent { SkillvexaTheme { App() } }
+        // Crash-safe start: a failing subsystem never blocks the app.
+        try { DailyReminderWorker.schedule(this) } catch (e: Exception) { }
+        try { Analytics.init(this); Analytics.appOpen() } catch (e: Exception) { }
+        try { Ads.init(this) } catch (e: Exception) { }
+        deepLink.value = intent?.data
+        setContent { SkillvexaTheme { UpdateGate { App(deepLink.value) { deepLink.value = null } } } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLink.value = intent.data // handled by App; unknown links redirect Home
     }
 }
 
@@ -99,7 +109,7 @@ class MainActivity : ComponentActivity() {
     MaterialTheme(colorScheme = lightColorScheme(primary = Purple, secondary = Cyan, background = Color.White, surface = Color.White, onBackground = Charcoal, onSurface = Charcoal), content = content)
 }
 
-@Composable fun App() {
+@Composable fun App(deepLinkUri: Uri? = null, onDeepLinkHandled: () -> Unit = {}) {
     val ctx = LocalContext.current
     val store = remember { Store(ctx) }
     var screen by remember { mutableStateOf<Screen>(Screen.Splash) }
@@ -127,6 +137,46 @@ class MainActivity : ComponentActivity() {
     )
     fun saveEnroll(m: MutableMap<String, Enrollment>) { enrollments = m; store.save(m) }
 
+    // Deep-link routing with fallback: unknown/broken links redirect Home.
+    var pendingDeep by remember { mutableStateOf<DeepTarget?>(null) }
+    var started by remember { mutableStateOf(false) }
+    fun signedIn(): Boolean = store.guest || store.email.isNotBlank() ||
+        try { FirebaseAuth.getInstance().currentUser != null } catch (e: Exception) { false }
+    fun applyDeep(target: DeepTarget) {
+        when (target) {
+            DeepTarget.Home -> screen = Screen.Home
+            DeepTarget.Categories -> screen = Screen.Categories
+            DeepTarget.Enrolled -> screen = Screen.Enrolled
+            DeepTarget.Ai -> screen = Screen.AiChat("", "", "")
+            DeepTarget.Menu -> screen = Screen.Menu
+            DeepTarget.Settings -> screen = Screen.Settings
+            is DeepTarget.Info -> screen = Screen.Info(target.page)
+            is DeepTarget.Search -> {
+                homeQuery = target.query
+                homeCat = if (target.category in Seed.categories) target.category else "All"
+                homeLang = if (target.language in Seed.languages) target.language else "All"
+                homeNonce++; screen = Screen.Home
+            }
+            is DeepTarget.CourseLink -> {
+                val seedCourse = Seed.courses.firstOrNull { it.playlistId == target.playlistId }
+                detailFromEnrolled = false
+                screen = Screen.Detail(seedCourse ?: Course(
+                    target.playlistId, target.title.ifBlank { "Course" }, target.channel,
+                    "All", "", "", listOf("Complete playlist lessons in order", "Final quiz at the end")
+                ))
+            }
+        }
+    }
+    LaunchedEffect(deepLinkUri) {
+        if (deepLinkUri != null) {
+            pendingDeep = DeepLinks.parse(deepLinkUri)
+            onDeepLinkHandled()
+            // Already past splash and signed in: open it now. Otherwise it
+            // is applied right after the normal start/login routing below.
+            if (started && signedIn()) { pendingDeep?.let { applyDeep(it) }; pendingDeep = null }
+        }
+    }
+
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -140,6 +190,8 @@ class MainActivity : ComponentActivity() {
             store.fullName.isBlank() -> Screen.Profile
             else -> Screen.Home
         }
+        started = true
+        if (screen == Screen.Home) pendingDeep?.let { applyDeep(it); pendingDeep = null }
     }
     LaunchedEffect(screen) {
         Analytics.screen(when (screen) {
@@ -195,9 +247,17 @@ class MainActivity : ComponentActivity() {
         when (val s = screen) {
             Screen.Splash -> Splash()
             Screen.Auth -> AuthScreen(store,
-                onDone = { screen = if (store.fullName.isBlank()) Screen.Profile else Screen.Home },
-                onGuest = { store.guest = true; Analytics.login("guest"); screen = Screen.Home })
-            Screen.Profile -> ProfileScreen(store) { screen = Screen.Home }
+                onDone = {
+                    if (store.fullName.isBlank()) screen = Screen.Profile
+                    else { screen = Screen.Home; pendingDeep?.let { applyDeep(it); pendingDeep = null } }
+                },
+                onGuest = {
+                    store.guest = true; Analytics.login("guest"); screen = Screen.Home
+                    pendingDeep?.let { applyDeep(it); pendingDeep = null }
+                })
+            Screen.Profile -> ProfileScreen(store) {
+                screen = Screen.Home; pendingDeep?.let { applyDeep(it); pendingDeep = null }
+            }
             Screen.Home -> HomeScreen(store, enrollments, nav,
                 presetQuery = homeQuery, presetCat = homeCat, presetLang = homeLang, presetNonce = homeNonce,
                 onLangChange = { homeLang = it },
@@ -332,6 +392,7 @@ class MainActivity : ComponentActivity() {
     var nextPage by remember { mutableStateOf("") }
     var lastQuery by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun seedFiltered(): List<Course> = Seed.courses.filter {
@@ -341,7 +402,8 @@ class MainActivity : ComponentActivity() {
             (it.title.contains(w, true) || it.channel.contains(w, true) || it.category.contains(w, true)) })
     }
     fun loadLive(q: String, append: Boolean = false) {
-        if (!YouTubeApi.hasKey) { courses = seedFiltered(); live = false; nextPage = ""; return }
+        // No API key / offline: curated seed catalogue, filtered locally.
+        if (!YouTubeApi.hasKey) { courses = seedFiltered(); live = false; nextPage = ""; loadError = false; return }
         loading = true; lastQuery = q
         scope.launch {
             val page = withContext(Dispatchers.IO) {
@@ -349,8 +411,12 @@ class MainActivity : ComponentActivity() {
             }
             if (page.courses.isNotEmpty()) {
                 courses = if (append) (courses + page.courses).distinctBy { it.playlistId } else page.courses
-                live = true; nextPage = page.nextPageToken
-            } else if (!append) { courses = seedFiltered(); live = false; nextPage = "" }
+                live = true; nextPage = page.nextPageToken; loadError = false
+            } else if (!append) {
+                // Live search failed: fall back to the seed catalogue and
+                // offer Retry - never a blank home screen.
+                courses = seedFiltered(); live = false; nextPage = ""; loadError = true
+            } else loadError = true // Load More failed: keep courses, offer Retry
             loading = false
         }
     }
@@ -423,6 +489,11 @@ class MainActivity : ComponentActivity() {
                         else -> "Showing ${Seed.courses.size} curated courses in English, Hindi, Urdu, Arabic, and Spanish."
                     }, color = Color.Gray, fontSize = 12.sp)
             }
+            if (loadError && !loading) item {
+                NetworkErrorCard(
+                    "Courses could not load online. Showing the curated catalog instead. Check your internet connection."
+                ) { loadLive(lastQuery.ifBlank { query.ifBlank { Seed.categoryQueries[cat] ?: "full course" } }) }
+            }
             item { BannerAd() }
             itemsIndexed(courses) { idx, c ->
                 Column {
@@ -437,7 +508,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (!loading && courses.isEmpty()) item {
-                Text("No courses found in this section. Try another language or category.", color = Color.Gray)
+                NetworkErrorCard("No courses found in this section. Try another language or category, or tap Retry.") {
+                    loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" })
+                }
             }
             item { BannerAd(); Spacer(Modifier.height(8.dp)) }
         }
@@ -445,18 +518,26 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Course banner with placeholder fallback if the thumbnail fails to load. */
+@Composable fun CourseThumbnail(url: String, modifier: Modifier) {
+    var failed by remember(url) { mutableStateOf(url.isBlank()) }
+    if (failed) Box(modifier.background(Brush.horizontalGradient(listOf(Purple, Cyan))),
+        contentAlignment = Alignment.Center) {
+        Icon(Icons.Default.PlayCircle, null, tint = Color.White, modifier = Modifier.size(48.dp))
+    } else AsyncImage(url, null, modifier, contentScale = ContentScale.Crop,
+        placeholder = painterResource(R.drawable.logo_icon),
+        error = painterResource(R.drawable.logo_icon),
+        onError = { failed = true })
+}
+
 @Composable fun CourseCard(c: Course, e: Enrollment?, onClick: () -> Unit) {
     fun open() { Analytics.courseView(c); onClick() }
     Card(Modifier.fillMaxWidth().clickable { open() }, shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC))) {
         Column {
-            // Course banner/thumbnail on TOP, full width (v1.6).
-            if (c.thumbnail.isNotBlank()) AsyncImage(c.thumbnail, null,
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = ContentScale.Crop)
-            else Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                .background(Brush.horizontalGradient(listOf(Purple, Cyan))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.PlayCircle, null, tint = Color.White, modifier = Modifier.size(48.dp))
-            }
+            // Course banner/thumbnail on TOP, full width (v1.6),
+            // with placeholder fallback if the image cannot load.
+            CourseThumbnail(c.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             Column(Modifier.padding(12.dp)) {
                 Text(c.title, fontWeight = FontWeight.Bold, color = Navy, maxLines = 2)
                 if (c.channel.isNotBlank()) Text("by ${c.channel} • YouTube", color = Color.Gray, fontSize = 12.sp)
@@ -489,9 +570,22 @@ class MainActivity : ComponentActivity() {
     val activity = LocalContext.current as? Activity
     val enrollment = enrollments[effective.playlistId] ?: enrollments[course.playlistId]
     var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }; var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(course.playlistId) {
+    var retryNonce by remember { mutableStateOf(0) }
+    LaunchedEffect(course.playlistId, retryNonce) {
+        loading = true
         effective = withContext(Dispatchers.IO) { YouTubeApi.resolveCourse(course) }
         lessons = withContext(Dispatchers.IO) { YouTubeApi.playlistLessons(effective.playlistId) }
+        // Playlist resolve/load fallback: search by course title once more.
+        if (lessons.isEmpty() && YouTubeApi.hasKey) {
+            val alt = withContext(Dispatchers.IO) {
+                YouTubeApi.searchPlaylists(course.title, course.category, course.language)
+                    .courses.firstOrNull { it.playlistId != effective.playlistId }
+            }
+            if (alt != null) {
+                val altLessons = withContext(Dispatchers.IO) { YouTubeApi.playlistLessons(alt.playlistId) }
+                if (altLessons.isNotEmpty()) { effective = alt.copy(title = course.title); lessons = altLessons }
+            }
+        }
         loading = false
     }
     Scaffold(topBar = { TopAppBar(title = { Text("Course Detail", color = Navy, fontWeight = FontWeight.Bold) },
@@ -521,7 +615,7 @@ class MainActivity : ComponentActivity() {
         }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                if (effective.thumbnail.isNotBlank()) AsyncImage(effective.thumbnail, null, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
+                CourseThumbnail(effective.thumbnail, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)))
                 Text(effective.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
                 Text("Course by ${effective.channel} on YouTube • ${effective.language} • ${effective.category} • Videos play in the official YouTube player.", color = Color.Gray)
                 if (effective.description.isNotBlank()) Text(effective.description)
@@ -531,7 +625,9 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.height(8.dp))
                 Text("Lessons (${lessons.size})", fontWeight = FontWeight.Bold, color = Navy)
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (!loading && lessons.isEmpty()) Text("Lessons could not be loaded. Please check your internet connection and try again.", color = Color.Gray)
+                if (!loading && lessons.isEmpty()) NetworkErrorCard(
+                    "Lessons could not be loaded. Please check your internet connection and tap Retry."
+                ) { retryNonce++ }
             }
             items(lessons.withIndex().toList()) { (i, l) ->
                 val done = enrollment?.completed?.contains(l.videoId) == true
@@ -802,7 +898,7 @@ private fun handlePlayerUrl(rawUrl: String): Boolean {
                     Spacer(Modifier.height(10.dp))
                     Text("Loading video...", color = Color.White)
                 } else {
-                    Text("Video could not load here.", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Video could not load here. Tap Retry, or go Back and tap Watch on YouTube again.", color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { playerState = "loading"; reloadNonce++ }) { Text("Retry") }
@@ -938,13 +1034,10 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
 
 @Composable fun LegalLinks() {
     val ctx = LocalContext.current
-    fun open(url: String) {
-        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { }
-    }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(onClick = { open(BuildConfig.PRIVACY_POLICY_URL) }) { Text("Privacy Policy") }
-        TextButton(onClick = { open(BuildConfig.TERMS_URL) }) { Text("Terms") }
-        TextButton(onClick = { open(BuildConfig.DELETE_ACCOUNT_URL) }) { Text("Delete Account") }
+        TextButton(onClick = { Fallback.openFirst(ctx, Urls.PRIVACY, "Privacy Policy") }) { Text("Privacy Policy") }
+        TextButton(onClick = { Fallback.openFirst(ctx, Urls.TERMS, "Terms") }) { Text("Terms") }
+        TextButton(onClick = { Fallback.openFirst(ctx, Urls.DELETE_ACCOUNT, "Delete Account page") }) { Text("Delete Account") }
     }
 }
 
