@@ -51,127 +51,59 @@ object MenuData {
     // Info page key -> (title, body). All UI text is in US English.
     val pages: Map<String, Pair<String, String>> = mapOf(
         "about" to ("About Us" to
-            "Skillvexa is a learning app where you can build skills from YouTube course playlists from around the world, with English, Hindi, Urdu, Arabic, and Spanish sections.
-
-" +
-            "Every course is a YouTube playlist, and the channel name is clearly shown on every course. Videos play in the official YouTube player.
-
-" +
-            "Skillvexa does not award degrees or accredited qualifications. It is made for learning: enroll in a course, complete the lessons, track your progress, and check your understanding with the final quiz.
-
-" +
+            "Skillvexa is a learning app where you can build skills from YouTube course playlists from around the world, with English, Hindi, Urdu, Arabic, and Spanish sections.\n\n" +
+            "Every course is a YouTube playlist, and the channel name is clearly shown on every course. Videos play in the official YouTube player.\n\n" +
+            "Skillvexa does not award degrees or accredited qualifications. It is made for learning: enroll in a course, complete the lessons, track your progress, and check your understanding with the final quiz.\n\n" +
             "Learn Skills. Build Your Future."),
         "how_to_learn" to ("How to Learn" to
-            "1. Choose a language section: English, Hindi, Urdu, Arabic, or Spanish.
-" +
-            "2. Choose a category or subcategory, such as Programming > Python or Graphic Designing > Photoshop.
-" +
-            "3. Open a course and read the \"What you will learn\" section.
-" +
-            "4. Tap the Enroll button at the bottom.
-" +
-            "5. Watch the lessons one by one. After each video, tap Mark Complete to open the next video.
-" +
-            "6. Check your completed and remaining percentage in the Enrolled section.
-" +
-            "7. If anything is unclear, ask the AI Tutor about that course or video.
-" +
+            "1. Choose a language section: English, Hindi, Urdu, Arabic, or Spanish.\n" +
+            "2. Choose a category or subcategory, such as Programming > Python or Graphic Designing > Photoshop.\n" +
+            "3. Open a course and read the \"What you will learn\" section.\n" +
+            "4. Tap the Enroll button at the bottom.\n" +
+            "5. Watch the lessons one by one. After each video, tap Mark Complete to open the next video.\n" +
+            "6. Check your completed and remaining percentage in the Enrolled section.\n" +
+            "7. If anything is unclear, ask the AI Tutor about that course or video.\n" +
             "8. When the course is 100% complete, take the Final Quiz."),
         "how_to_enroll" to ("How to Enroll" to
-            "1. Choose a course from Home or Categories, or find one with Search.
-" +
-            "2. On the course details page, first read what you will learn and review the lesson list.
-" +
-            "3. Tap the Enroll Now button at the bottom of the page.
-" +
-            "4. The course will be added to your Enrolled / My Courses section.
-" +
-            "5. There you can see the completed and remaining percentage for every course.
-" +
+            "1. Choose a course from Home or Categories, or find one with Search.\n" +
+            "2. On the course details page, first read what you will learn and review the lesson list.\n" +
+            "3. Tap the Enroll Now button at the bottom of the page.\n" +
+            "4. The course will be added to your Enrolled / My Courses section.\n" +
+            "5. There you can see the completed and remaining percentage for every course.\n" +
             "6. Videos unlock after enrollment, so enroll first and then start learning."),
         "quiz_system" to ("Quiz System" to
-            "The Final Quiz unlocks when a course is 100% complete.
-
-" +
-            "• Up to 20 multiple-choice questions.
-" +
-            "• Choose the correct answer for each question.
-" +
-            "• Score above 80% to pass.
-" +
-            "• If your score is low, you can try again. Reviewing the lessons first is recommended.
-" +
-            "• Your quiz score is saved with the enrolled course.
-
-" +
+            "The Final Quiz unlocks when a course is 100% complete.\n\n" +
+            "• Up to 20 multiple-choice questions.\n" +
+            "• Choose the correct answer for each question.\n" +
+            "• Score above 80% to pass.\n" +
+            "• If your score is low, you can try again. Reviewing the lessons first is recommended.\n" +
+            "• Your quiz score is saved with the enrolled course.\n\n" +
             "The quiz is only for checking your own understanding."),
         "login_system" to ("Login / Signup System" to
-            "You can sign in to Skillvexa in two ways:
-
-" +
-            "1. With your Google account. Tap Continue with Google to sign in directly.
-" +
-            "2. With Gmail. Create an account with your Gmail address and a password. Your Gmail address is your username.
-
-" +
-            "Your profile only contains your full name and Gmail address. No identity documents or home address are requested.
-
-" +
-            "Guest mode is also available. You can browse courses without an account, but your progress is saved on this device only. With an account, your progress is saved to your account.
-
-" +
+            "You can sign in to Skillvexa in two ways:\n\n" +
+            "1. With your Google account. Tap Continue with Google to sign in directly.\n" +
+            "2. With Gmail. Create an account with your Gmail address and a password. Your Gmail address is your username.\n\n" +
+            "Your profile only contains your full name and Gmail address. No identity documents or home address are requested.\n\n" +
+            "Guest mode is also available. You can browse courses without an account, but your progress is saved on this device only. With an account, your progress is saved to your account.\n\n" +
             "To delete your account, go to Settings > Delete Account & Data."),
         "search_help" to ("Search System" to
-            "Type a topic in the search bar at the top of the Home page, such as \"Python\", \"Photoshop\", or \"Video Editing\", then tap the search button.
-
-" +
-            "• Search works inside your selected language section: Hindi courses in the Hindi section, Urdu courses in Urdu, and English courses in English.
-" +
-            "• Results come from YouTube course playlists from around the world.
-" +
-            "• Tap Load More to see more courses.
-" +
-            "• You can also browse by category and subcategory, such as Programming > Java.
-
-" +
+            "Type a topic in the search bar at the top of the Home page, such as \"Python\", \"Photoshop\", or \"Video Editing\", then tap the search button.\n\n" +
+            "• Search works inside your selected language section: Hindi courses in the Hindi section, Urdu courses in Urdu, and English courses in English.\n" +
+            "• Results come from YouTube course playlists from around the world.\n" +
+            "• Tap Load More to see more courses.\n" +
+            "• You can also browse by category and subcategory, such as Programming > Java.\n\n" +
             "Note: Live search requires an internet connection. Without internet, the curated catalog is shown."),
         "faq" to ("Help / FAQ" to
-            "Q: How do I start a course?
-A: Open the course, read the details, tap Enroll at the bottom, and start the lessons.
-
-" +
-            "Q: Where do the videos play?
-A: Inside the app in the official YouTube player. Only videos from that playlist are played.
-
-" +
-            "Q: How can I check my progress?
-A: The Enrolled section shows the completed and remaining percentage for every course.
-
-" +
-            "Q: When can I take the quiz?
-A: When the course is 100% complete. There are up to 20 questions, and you pass with a score above 80%.
-
-" +
-            "Q: What is the AI Tutor?
-A: Ask a question about your course and the AI Tutor will answer. You can open it from the player and the course page.
-
-" +
-            "Q: How do I change the language section?
-A: Choose a language section on Home: English, Hindi, Urdu, Arabic, or Spanish.
-
-" +
-            "Q: How do I delete my account?
-A: Go to Menu > Settings > Delete Account & Data.
-
-" +
-            "Q: Why are there ads?
-A: The app is free and supported by ads. A short ad may appear after a video, then the next video opens."),
+            "Q: How do I start a course?\nA: Open the course, read the details, tap Enroll at the bottom, and start the lessons.\n\n" +
+            "Q: Where do the videos play?\nA: Inside the app in the official YouTube player. Only videos from that playlist are played.\n\n" +
+            "Q: How can I check my progress?\nA: The Enrolled section shows the completed and remaining percentage for every course.\n\n" +
+            "Q: When can I take the quiz?\nA: When the course is 100% complete. There are up to 20 questions, and you pass with a score above 80%.\n\n" +
+            "Q: What is the AI Tutor?\nA: Ask a question about your course and the AI Tutor will answer. You can open it from the player and the course page.\n\n" +
+            "Q: How do I change the language section?\nA: Choose a language section on Home: English, Hindi, Urdu, Arabic, or Spanish.\n\n" +
+            "Q: How do I delete my account?\nA: Go to Menu > Settings > Delete Account & Data.\n\n" +
+            "Q: Why are there ads?\nA: The app is free and supported by ads. A short ad may appear after a video, then the next video opens."),
         "contact" to ("Contact / Support" to
-            "For questions, problems, or suggestions, email us at:
-
-mfayyazrajput1@gmail.com
-
-" +
+            "For questions, problems, or suggestions, email us at:\n\nmfayyazrajput1@gmail.com\n\n" +
             "Please describe the problem clearly and include a screenshot if possible so we can help you faster."),
     )
 }
