@@ -1,0 +1,37 @@
+# Skillvexa
+> Learn Skill. Earn Money. Build Your Future. Skillvexa is a free Android learning app with worldwide YouTube course playlists in English, Hindi, Urdu, Arabic and Spanish. Enroll, watch lesson by lesson through the official YouTube player, take a quiz (up to 20 MCQs, pass above 80%), and ask the AI Tutor. Skillvexa is not an institute and does not issue certificates; videos belong to their YouTube creators.
+
+## Pages
+- [Home](https://fayyaz12rajput.github.io/skillvexa-app/): overview, categories, languages, how it works, FAQ
+- [Courses](https://fayyaz12rajput.github.io/skillvexa-app/courses.html): 12 categories and mini-categories in 5 languages
+- [About](https://fayyaz12rajput.github.io/skillvexa-app/about.html): what Skillvexa is and who it is for
+- [Contact](https://fayyaz12rajput.github.io/skillvexa-app/contact.html): support email mfayyazrajput1@gmail.com
+- [Privacy Policy](https://fayyaz12rajput.github.io/skillvexa-app/privacy-policy.html)
+- [Terms](https://fayyaz12rajput.github.io/skillvexa-app/terms.html)
+- [Delete Account](https://fayyaz12rajput.github.io/skillvexa-app/delete-account.html)
+
+## Markdown twins
+- [index.md](https://fayyaz12rajput.github.io/skillvexa-app/index.md)
+- [courses.md](https://fayyaz12rajput.github.io/skillvexa-app/courses.md)
+- [api.md](https://fayyaz12rajput.github.io/skillvexa-app/api.md)
+
+## Course catalog
+Languages: English, Hindi, Urdu, Arabic, Spanish (separate sections).
+Categories: Programming; Graphic Designing; Video Editing; Web/App Dev; Freelancing; Business/Marketing; English Speaking; Data/AI; Office/Excel; Photography; Music; School/College.
+Courses are public YouTube playlists discovered in the app; there is no public course-list API.
+
+## API
+- OpenAPI 3.1: https://fayyaz12rajput.github.io/skillvexa-app/openapi.json
+- API catalog (RFC 9727): https://fayyaz12rajput.github.io/skillvexa-app/.well-known/api-catalog
+- ARD registry: https://fayyaz12rajput.github.io/skillvexa-app/.well-known/ard.json
+- AI Tutor: POST https://skillvexa-ai-tutor.mfayyazrajput1.workers.dev/ with JSON {"question":"What is Python?","courseTitle":"Python for Beginners","channel":"Example","videoTitle":"Intro"} returns {"answer":"..."}. Answers in the same language as the question. Rate limited.
+- App version / forced update: GET https://fayyaz12rajput.github.io/skillvexa-app/version.json returns latestVersionCode, minSupportedVersionCode, updateUrl, message.
+
+## API examples
+curl -X POST https://skillvexa-ai-tutor.mfayyazrajput1.workers.dev/ -H "Content-Type: application/json" -d '{"question":"Python kya hai?"}'
+curl https://fayyaz12rajput.github.io/skillvexa-app/version.json
+
+## Notes for agents
+- No live MCP server is offered: this site is static (GitHub Pages), so no MCP endpoint exists and none should be assumed.
+- App: com.skillvexa.app, Android, free with Google AdMob ads. Download: https://github.com/fayyaz12rajput/skillvexa-app/releases/latest
+- Author/owner: Muhammad Fayyaz (Mr Fayyaz), Pakistan. Contact: mfayyazrajput1@gmail.com
