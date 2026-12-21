@@ -241,7 +241,7 @@ fun CategoriesScreen(store: Store, nav: NavActions, lang: String, onLang: (Strin
                     navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } }
                 )
             },
-            bottomBar = { BottomNav("categories", nav) }
+            bottomBar = { Column { BannerAd(); BottomNav("categories", nav) } }
         ) { pad ->
             LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
@@ -313,7 +313,7 @@ fun MenuScreen(store: Store, nav: NavActions) {
                     navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } }
                 )
             },
-            bottomBar = { BottomNav("menu", nav) }
+            bottomBar = { Column { BannerAd(); BottomNav("menu", nav) } }
         ) { pad ->
             LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item {
@@ -405,7 +405,8 @@ fun InfoScreen(page: String, onBack: () -> Unit) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
                 }
             )
-        }
+        },
+        bottomBar = { BannerAd() }
     ) { pad ->
         LazyColumn(Modifier.padding(pad).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {

@@ -317,12 +317,19 @@ object InterstitialAds {
             })
     }
 
-    fun showAfterVideo(activity: Activity, onDone: () -> Unit) {
+    /** Ad before a video starts (lesson tap / Watch button). Same cap. */
+    fun showBeforeVideo(activity: Activity, onDone: () -> Unit) = show(activity, onDone)
+
+    fun showAfterVideo(activity: Activity, onDone: () -> Unit) = show(activity, onDone)
+
+    private fun show(activity: Activity, onDone: () -> Unit) {
+        var done = false
+        fun finish() { if (!done) { done = true; onDone() } }
         val now = System.currentTimeMillis()
         val current = ad
         if (current == null || now - lastShownAt < CAP_MS) {
             preload(activity.applicationContext)
-            onDone()
+            finish()
             return
         }
         ad = null
@@ -331,10 +338,10 @@ object InterstitialAds {
             override fun onAdImpression() { Analytics.adEvent("interstitial", "impression") }
             override fun onAdClicked() { Analytics.adEvent("interstitial", "click") }
             override fun onAdDismissedFullScreenContent() {
-                preload(activity.applicationContext); onDone()
+                preload(activity.applicationContext); finish()
             }
             override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
-                preload(activity.applicationContext); onDone()
+                preload(activity.applicationContext); finish()
             }
         }
         current.show(activity)

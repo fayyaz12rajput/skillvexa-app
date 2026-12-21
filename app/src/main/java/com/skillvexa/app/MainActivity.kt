@@ -12,6 +12,8 @@ import android.webkit.WebView
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -53,7 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.browser.customtabs.CustomTabsIntent
 import coil.compose.AsyncImage
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -75,6 +76,7 @@ sealed interface Screen {
     data class Info(val page: String) : Screen
     data class Detail(val course: Course) : Screen
     data class Player(val course: Course, val lessons: List<Lesson>, val index: Int) : Screen
+    data class YouTubeWeb(val course: Course, val lessons: List<Lesson>, val index: Int) : Screen
     data class Quiz(val course: Course) : Screen
     data class AiChat(val courseTitle: String, val channel: String, val videoTitle: String) : Screen
 }
@@ -142,12 +144,13 @@ class MainActivity : ComponentActivity() {
             Screen.Home -> "home"; Screen.Enrolled -> "enrolled"; Screen.Settings -> "settings"
             Screen.Categories -> "categories"; Screen.Menu -> "menu"; is Screen.Info -> "info"
             is Screen.Detail -> "course_detail"; is Screen.Player -> "player"
-            is Screen.Quiz -> "quiz"; is Screen.AiChat -> "ai_tutor"
+            is Screen.Quiz -> "quiz"; is Screen.AiChat -> "ai_tutor"; is Screen.YouTubeWeb -> "youtube_web"
         })
     }
     // Android back button: step back inside the app; exit only from Home/Auth/Splash.
     BackHandler(enabled = screen !is Screen.Home && screen !is Screen.Auth && screen !is Screen.Splash) {
         screen = when (val s = screen) {
+            is Screen.YouTubeWeb -> Screen.Player(s.course, s.lessons, s.index)
             is Screen.Player -> Screen.Detail(s.course)
             is Screen.Quiz -> Screen.Detail(s.course)
             is Screen.Detail -> if (detailFromEnrolled) Screen.Enrolled else Screen.Home
@@ -215,7 +218,11 @@ class MainActivity : ComponentActivity() {
                     else if (total > 0) m[c.playlistId] = m[c.playlistId]!!.copy(total = total)
                     saveEnroll(m); Analytics.enroll(c)
                 },
-                onPlay = { c, lessons, idx -> screen = Screen.Player(c, lessons, idx) },
+                onPlay = { c, lessons, idx ->
+                    val act = ctx as? Activity
+                    if (act != null) InterstitialAds.showBeforeVideo(act) { screen = Screen.Player(c, lessons, idx) }
+                    else screen = Screen.Player(c, lessons, idx)
+                },
                 onQuiz = { c -> screen = Screen.Quiz(c) },
                 onAi = { c -> screen = Screen.AiChat(c.title, c.channel, "") })
             is Screen.Player -> PlayerScreen(s.course, s.lessons, s.index, enrollments[s.course.playlistId],
@@ -225,7 +232,10 @@ class MainActivity : ComponentActivity() {
                     val m = store.enrollments(); val e = m[s.course.playlistId]
                     if (e != null) { m[s.course.playlistId] = e.copy(total = s.lessons.size, completed = e.completed + vid); saveEnroll(m) }
                 },
-                onAi = { screen = Screen.AiChat(s.course.title, s.course.channel, s.lessons.getOrNull(s.index)?.title ?: "") })
+                onAi = { screen = Screen.AiChat(s.course.title, s.course.channel, s.lessons.getOrNull(s.index)?.title ?: "") },
+                onWatch = { screen = Screen.YouTubeWeb(s.course, s.lessons, s.index) })
+            is Screen.YouTubeWeb -> YouTubeWebScreen(s.course, s.lessons, s.index,
+                onBack = { screen = Screen.Player(s.course, s.lessons, s.index) })
             is Screen.Quiz -> QuizScreen(s.course, onBack = { screen = Screen.Detail(s.course) },
                 onDone = { score ->
                     val m = store.enrollments(); val e = m[s.course.playlistId]
@@ -420,6 +430,7 @@ class MainActivity : ComponentActivity() {
                 Column {
                     CourseCard(c, enrollments[c.playlistId]) { onCourse(c) }
                     if ((idx + 1) % 6 == 0) SquareAd()
+                    if ((idx + 1) % 6 == 3) BannerAd()
                 }
             }
             if (live && nextPage.isNotBlank()) item {
@@ -477,6 +488,8 @@ class MainActivity : ComponentActivity() {
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
         actions = { IconButton(onClick = { onAi(effective) }) { Icon(Icons.Default.SmartToy, "AI Tutor", tint = Purple) } }) },
         bottomBar = {
+            Column {
+            BannerAd()
             Column(Modifier.padding(16.dp)) {
                 if (enrollment == null) Button(onClick = { onEnroll(effective, lessons.size) }, Modifier.fillMaxWidth().height(54.dp)) { Text("Enroll Now") }
                 else {
@@ -493,6 +506,7 @@ class MainActivity : ComponentActivity() {
                         }, Modifier.weight(1f).height(50.dp)) { Text("Final Quiz") }
                     }
                 }
+            }
             }
         }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -511,12 +525,15 @@ class MainActivity : ComponentActivity() {
             }
             items(lessons.withIndex().toList()) { (i, l) ->
                 val done = enrollment?.completed?.contains(l.videoId) == true
+                Column {
                 Card(Modifier.fillMaxWidth().clickable(enabled = enrollment != null) { onPlay(effective, lessons, i) },
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC))) {
                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (done) Icons.Default.CheckCircle else Icons.Default.PlayCircle, null, tint = if (done) Success else Purple)
                         Spacer(Modifier.width(8.dp)); Text("${i + 1}. ${l.title}", maxLines = 2)
                     }
+                }
+                if ((i + 1) % 5 == 0) BannerAd()
                 }
             }
             item { BannerAd(); Spacer(Modifier.height(16.dp)) }
@@ -525,19 +542,47 @@ class MainActivity : ComponentActivity() {
 }
 
 
-/** Loads the official YouTube IFrame embed full-frame inside the WebView. */
+/** Bridge from the YouTube IFrame API page back to Compose state. */
+private class PlayerBridge(
+    private val onReady: () -> Unit,
+    private val onError: (String) -> Unit
+) {
+    @JavascriptInterface fun ready() { onReady() }
+    @JavascriptInterface fun error(code: String) { onError(code) }
+}
+
+/**
+ * Loads the official YouTube IFrame API player full-frame inside the
+ * WebView. Base URL and origin are both https://www.youtube.com so the
+ * embed is not rejected (Error 153 / black screen) the way a bare
+ * loadUrl(embed) or a mismatched origin is. Ready/error are reported
+ * through the JS bridge so the UI can show loading/error text.
+ */
 private fun loadYouTubeEmbed(view: WebView, videoId: String) {
     val html = """
-        <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>html,body{margin:0;padding:0;background:#000;height:100%}
-        iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style></head>
-        <body><iframe src="https://www.youtube-nocookie.com/embed/$videoId?rel=0&playsinline=1&modestbranding=1"
-        title="YouTube video player" frameborder="0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></body></html>
+        <!DOCTYPE html><html><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
+        #player{position:absolute;top:0;left:0;width:100%;height:100%}
+        iframe{width:100%;height:100%;border:0}</style></head>
+        <body><div id="player"></div>
+        <script src="https://www.youtube.com/iframe_api"></script>
+        <script>
+        var done=false;
+        function onYouTubeIframeAPIReady(){
+          new YT.Player('player',{
+            width:'100%',height:'100%',videoId:'$videoId',
+            playerVars:{playsinline:1,rel:0,enablejsapi:1,origin:'https://www.youtube.com'},
+            events:{
+              onReady:function(){done=true;Android.ready();},
+              onError:function(e){done=true;Android.error(''+e.data);}
+            }});
+        }
+        setTimeout(function(){if(!done){Android.error('timeout');}},15000);
+        </script></body></html>
     """.trimIndent()
     view.loadDataWithBaseURL(
-        "https://www.youtube-nocookie.com/", html, "text/html", "UTF-8", null)
+        "https://www.youtube.com", html, "text/html", "UTF-8", null)
 }
 
 /**
@@ -567,18 +612,22 @@ private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun PlayerScreen(course: Course, lessons: List<Lesson>, index: Int, enrollment: Enrollment?, onBack: () -> Unit, onIndex: (Int) -> Unit, onComplete: (String) -> Unit, onAi: () -> Unit) {
+@Composable fun PlayerScreen(course: Course, lessons: List<Lesson>, index: Int, enrollment: Enrollment?, onBack: () -> Unit, onIndex: (Int) -> Unit, onComplete: (String) -> Unit, onAi: () -> Unit, onWatch: () -> Unit) {
     val lesson = lessons.getOrNull(index)
     val activity = LocalContext.current as? Activity
+    var playerState by remember(lesson?.videoId) { mutableStateOf("loading") }
+    var reloadNonce by remember { mutableStateOf(0) }
     LaunchedEffect(lesson?.videoId) { lesson?.let { Analytics.lessonStart(course, it, index) } }
     Scaffold(topBar = { TopAppBar(title = { Text(course.title, maxLines = 1, color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
-        actions = { IconButton(onClick = onAi) { Icon(Icons.Default.SmartToy, "AI Tutor", tint = Purple) } }) }) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp)) {
+        actions = { IconButton(onClick = onAi) { Icon(Icons.Default.SmartToy, "AI Tutor", tint = Purple) } }) },
+        bottomBar = { BannerAd() }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState())) {
             if (lesson == null) { Text("Video not found."); return@Column }
             // Official YouTube IFrame embed only, full-frame 16:9.
             // Loaded with a real https base URL + origin so YouTube does not
             // reject the embed (Error 153) the way a bare loadUrl(embed) does.
+            Box(Modifier.fillMaxWidth().heightIn(min = 200.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
             AndroidView(factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
@@ -595,12 +644,19 @@ private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     } catch (e: Exception) { }
                     setBackgroundColor(android.graphics.Color.BLACK)
+                    addJavascriptInterface(PlayerBridge(
+                        onReady = { post { playerState = "ready" } },
+                        onError = { post { if (playerState != "ready") playerState = "error" } }
+                    ), "Android")
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                             handlePlayerUrl(view, request.url?.toString() ?: "")
                         @Deprecated("Deprecated in Java")
                         override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
                             handlePlayerUrl(view, url)
+                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                            if (request.isForMainFrame) playerState = "error"
+                        }
                     }
                     webChromeClient = object : WebChromeClient() {
                         private var customView: View? = null
@@ -621,22 +677,34 @@ private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
                             callback?.onCustomViewHidden(); callback = null
                         }
                     }
-                    tag = lesson.videoId
+                    tag = lesson.videoId + ":" + reloadNonce
                     loadYouTubeEmbed(this, lesson.videoId)
                 }
             }, update = { view ->
-                if (view.tag != lesson.videoId) { view.tag = lesson.videoId; loadYouTubeEmbed(view, lesson.videoId) }
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)))
-            Spacer(Modifier.height(10.dp))
-            val watchCtx = LocalContext.current
-            Button(onClick = {
-                val url = "https://www.youtube.com/watch?v=" + lesson.videoId
-                try {
-                    CustomTabsIntent.Builder().setShowTitle(true).build()
-                        .launchUrl(watchCtx, Uri.parse(url))
-                } catch (e: Exception) {
-                    try { watchCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e2: Exception) { }
+                val key = lesson.videoId + ":" + reloadNonce
+                if (view.tag != key) { view.tag = key; loadYouTubeEmbed(view, lesson.videoId) }
+            }, modifier = Modifier.fillMaxSize())
+            if (playerState != "ready") {
+                Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+                    if (playerState == "loading") {
+                        CircularProgressIndicator(color = Color.White)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Loading video...", color = Color.White)
+                    } else {
+                        Text("Video could not load here.", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Tap Watch on YouTube below, or retry.", color = Color.White)
+                        Spacer(Modifier.height(10.dp))
+                        Button(onClick = { playerState = "loading"; reloadNonce++ }) { Text("Retry") }
+                    }
                 }
+            }
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = {
+                // Ad first (capped, never blocks), then the in-app YouTube
+                // screen opens inside Skillvexa - never the YouTube app.
+                if (activity != null) InterstitialAds.showBeforeVideo(activity) { onWatch() }
+                else onWatch()
             }, Modifier.fillMaxWidth().height(50.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF0000))) {
                 Icon(Icons.Default.PlayCircle, null, tint = Color.White)
@@ -670,14 +738,101 @@ private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
                         index < lessons.lastIndex -> onIndex(index + 1)
                     }
                 }, Modifier.weight(1.4f).height(48.dp), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Mark Complete", maxLines = 1, softWrap = false, fontSize = 13.sp) }
-                OutlinedButton(onClick = { if (index < lessons.lastIndex) onIndex(index + 1) }, Modifier.weight(1f).height(48.dp), enabled = index < lessons.lastIndex, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Next", maxLines = 1, softWrap = false, fontSize = 13.sp) }
+                OutlinedButton(onClick = { if (index < lessons.lastIndex) { if (activity != null) InterstitialAds.showBeforeVideo(activity) { onIndex(index + 1) } else onIndex(index + 1) } }, Modifier.weight(1f).height(48.dp), enabled = index < lessons.lastIndex, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Next", maxLines = 1, softWrap = false, fontSize = 13.sp) }
             }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = onAi, Modifier.fillMaxWidth()) { Icon(Icons.Default.SmartToy, null); Spacer(Modifier.width(6.dp)); Text("Ask AI Tutor about this video") }
             Spacer(Modifier.height(16.dp))
-            BannerAd() // below controls, never over the YouTube player
         }
     }
+}
+
+
+/**
+ * In-app YouTube screen: m.youtube.com watch page inside Skillvexa.
+ * intent://, youtube:// and market:// links are intercepted and kept
+ * inside this WebView, so the user never leaves for the YouTube app.
+ * Back returns to the player (handled in App()).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun YouTubeWebScreen(course: Course, lessons: List<Lesson>, index: Int, onBack: () -> Unit) {
+    val lesson = lessons.getOrNull(index)
+    Scaffold(topBar = { TopAppBar(title = { Text("YouTube", maxLines = 1, color = Navy, fontWeight = FontWeight.Bold) },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) },
+        bottomBar = { BannerAd() }) { pad ->
+        if (lesson == null) {
+            Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { Text("Video not found.") }
+            return@Scaffold
+        }
+        AndroidView(factory = { ctx ->
+            WebView(ctx).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.loadWithOverviewMode = true
+                settings.useWideViewPort = true
+                settings.javaScriptCanOpenWindowsAutomatically = true
+                settings.setSupportMultipleWindows(false)
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                try {
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                } catch (e: Exception) { }
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                        handleYouTubeWebUrl(view, request.url?.toString() ?: "")
+                    @Deprecated("Deprecated in Java")
+                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+                        handleYouTubeWebUrl(view, url)
+                }
+                webChromeClient = object : WebChromeClient() {
+                    private var customView: View? = null
+                    private var callback: CustomViewCallback? = null
+                    override fun onShowCustomView(view: View, cb: CustomViewCallback) {
+                        val act = ctx as? Activity ?: return
+                        if (customView != null) { cb.onCustomViewHidden(); return }
+                        customView = view; callback = cb
+                        (act.window.decorView as ViewGroup).addView(
+                            view, FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT))
+                    }
+                    override fun onHideCustomView() {
+                        val act = ctx as? Activity
+                        customView?.let { (act?.window?.decorView as? ViewGroup)?.removeView(it) }
+                        customView = null
+                        callback?.onCustomViewHidden(); callback = null
+                    }
+                }
+                tag = lesson.videoId
+                loadUrl("https://m.youtube.com/watch?v=" + lesson.videoId)
+            }
+        }, update = { view ->
+            if (view.tag != lesson.videoId) {
+                view.tag = lesson.videoId
+                view.loadUrl("https://m.youtube.com/watch?v=" + lesson.videoId)
+            }
+        }, modifier = Modifier.padding(pad).fillMaxSize())
+    }
+}
+
+/** Keeps every YouTube navigation inside the in-app WebView. */
+private fun handleYouTubeWebUrl(view: WebView, rawUrl: String): Boolean {
+    val url = rawUrl.trim()
+    if (url.isBlank() || url == "about:blank") return false
+    if (url.startsWith("intent://") || url.startsWith("market://") ||
+        url.startsWith("vnd.youtube:") || url.startsWith("youtube:")) {
+        val videoId = Regex("[?&]v=([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
+            ?: Regex("youtu\\.be/([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
+        if (videoId != null) view.loadUrl("https://m.youtube.com/watch?v=" + videoId)
+        else {
+            val https = "https://" + url.substringAfter("://").substringBefore("#")
+            if (https.contains("youtube.com") || https.contains("youtu.be")) view.loadUrl(https)
+        }
+        return true
+    }
+    return false // https pages (watch, accounts, consent) load inside
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -685,7 +840,7 @@ private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
     SkillvexaDrawer(store, nav) { openDrawer ->
     Scaffold(topBar = { TopAppBar(title = { Text("My Enrolled Courses", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } }) },
-        bottomBar = { BottomNav("enrolled", nav) }) { pad ->
+        bottomBar = { Column { BannerAd(); BottomNav("enrolled", nav) } }) { pad ->
         if (enrollments.isEmpty()) Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { Text("You have not enrolled in any courses yet.") }
         else LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BannerAd() }
@@ -760,6 +915,7 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) },
         bottomBar = {
             Column {
+            BannerAd()
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, placeholder = { Text("Type your question…") }, singleLine = true, modifier = Modifier.weight(1f), enabled = !busy)
                 Spacer(Modifier.width(8.dp))
