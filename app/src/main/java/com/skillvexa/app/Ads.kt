@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import com.google.android.ump.ConsentDebugSettings
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
+import kotlinx.coroutines.delay
 
 /**
  * Skillvexa AdMob — 5 ad unit types (Fayyaz, 2026-12-20):
@@ -166,12 +168,21 @@ fun SquareAd(modifier: Modifier = Modifier) =
  * completes (Ads.sdkReady) and retries onAdFailedToLoad with backoff
  * 5s/15s/30s (max 5 retries). Previously loadAd ran in remember{}
  * before SDK init finished, so first loads failed and never retried.
+ * v1.7: no-fill collapses the reserved height to 0 (retries continue
+ * in the background); a filled retry expands it again.
  */
 @Composable
 private fun AdViewBox(unitId: String, size: AdSize, type: String, modifier: Modifier) {
     val ctx = LocalContext.current
     val ready = Ads.sdkReady
     var attempt by remember { mutableStateOf(0) }
+    // v1.7: reserve space only while the first load is in flight or an ad
+    // is actually loaded. On no-fill the box collapses to 0 height (no
+    // big blank white area on Home top/footer or any sticky banner),
+    // retries keep running in the background, and it expands again as
+    // soon as a retry fills.
+    var loaded by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     val adView = remember {
         AdView(ctx).apply {
             adUnitId = unitId
@@ -187,7 +198,9 @@ private fun AdViewBox(unitId: String, size: AdSize, type: String, modifier: Modi
         adView.adListener = object : AdListener() {
             override fun onAdImpression() = analytics.onAdImpression()
             override fun onAdClicked() = analytics.onAdClicked()
+            override fun onAdLoaded() { loaded = true; failed = false }
             override fun onAdFailedToLoad(error: LoadAdError) {
+                loaded = false; failed = true
                 if (attempt < Ads.RETRY_DELAYS_MS.size) {
                     val delay = Ads.RETRY_DELAYS_MS[attempt]
                     Ads.mainHandler.postDelayed({ attempt++ }, delay)
@@ -199,12 +212,25 @@ private fun AdViewBox(unitId: String, size: AdSize, type: String, modifier: Modi
     LaunchedEffect(ready, attempt) {
         if (ready) adView.loadAd(AdRequest.Builder().build())
     }
-    val boxModifier = if (size == AdSize.BANNER)
-        modifier.fillMaxWidth().height(54.dp).padding(vertical = 2.dp)
-    else modifier.fillMaxWidth().padding(vertical = 4.dp)
+    // If nothing has filled within 10s (SDK/consent delay or slow
+    // no-fill), collapse the reserved space too; a later fill expands it.
+    LaunchedEffect(Unit) {
+        delay(10_000)
+        if (!loaded) failed = true
+    }
+    // Collapsed (0 height, clipped) after a no-fill failure until a
+    // retry loads; the AdView stays in the hierarchy at its real size
+    // inside the clipped box so background retries can still fill.
+    val collapsed = failed && !loaded
+    val boxModifier = when {
+        collapsed -> modifier.fillMaxWidth().height(0.dp).clipToBounds()
+        size == AdSize.BANNER -> modifier.fillMaxWidth().height(54.dp).padding(vertical = 2.dp)
+        else -> modifier.fillMaxWidth().padding(vertical = 4.dp)
+    }
     Box(boxModifier, contentAlignment = Alignment.Center) {
         AndroidView(factory = { adView },
-            modifier = if (size == AdSize.BANNER) Modifier.fillMaxWidth().height(50.dp) else Modifier)
+            modifier = if (size == AdSize.BANNER) Modifier.fillMaxWidth().height(50.dp)
+                       else Modifier.fillMaxWidth().height(250.dp))
     }
 }
 

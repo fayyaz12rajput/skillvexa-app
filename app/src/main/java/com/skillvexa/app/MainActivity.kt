@@ -368,7 +368,10 @@ class MainActivity : ComponentActivity() {
             IconButton(onClick = nav.enrolled) { Icon(Icons.Default.School, "Enrolled", tint = Purple) }
         })
     }, bottomBar = { Column { BannerAd(); BottomNav("home", nav) } }) { pad ->
-        LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Top banner ad at the very top of the home list (v1.7).
+            // Collapses to 0 height on no-fill, so no blank white area.
+            item { BannerAd() }
             item {
                 // Slim website-style search bar at the very top, above the hero banner.
                 OutlinedTextField(
@@ -391,9 +394,9 @@ class MainActivity : ComponentActivity() {
                     }),
                     modifier = Modifier.fillMaxWidth().height(54.dp)
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(Brush.horizontalGradient(listOf(Purple, Color(0xFF4338CA), Cyan))).padding(20.dp)) {
+                    .background(Brush.horizontalGradient(listOf(Purple, Color(0xFF4338CA), Cyan))).padding(16.dp)) {
                     Column {
                         Text("Welcome, ${store.fullName.ifBlank { "Learner" }}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                         Text("Learn Skills. Build Your Future.", color = Color.White)
@@ -436,7 +439,7 @@ class MainActivity : ComponentActivity() {
             if (!loading && courses.isEmpty()) item {
                 Text("No courses found in this section. Try another language or category.", color = Color.Gray)
             }
-            item { BannerAd(); Spacer(Modifier.height(24.dp)) }
+            item { BannerAd(); Spacer(Modifier.height(8.dp)) }
         }
     }
     }
@@ -633,7 +636,8 @@ private fun handlePlayerUrl(rawUrl: String): Boolean {
 }
 
 /**
- * Lesson screen (v1.6): NO inline player, NO thumbnail/black screen area
+ * Lesson screen (v1.7): NO inline player, NO thumbnail/black screen area;
+ * banner under the Watch button and another after the buttons.
  * and NO m.youtube.com watch page. Shows only a big red Watch on YouTube
  * button. Tapping Watch shows the interstitial ad first (capped, no-fill
  * skips), then opens the FULL SCREEN landscape in-app YouTube player.
@@ -665,14 +669,17 @@ private fun handlePlayerUrl(rawUrl: String): Boolean {
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
             if (lesson == null) { Text("Video not found.", Modifier.padding(16.dp)); return@Column }
             Column(Modifier.padding(horizontal = 16.dp)) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
                 Button(onClick = { watch() }, Modifier.fillMaxWidth().height(56.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF0000))) {
                     Icon(Icons.Default.PlayCircle, null, tint = Color.White)
                     Spacer(Modifier.width(8.dp))
                     Text("Watch on YouTube", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
-                Spacer(Modifier.height(12.dp))
+                // Banner ad directly under the Watch button (v1.7).
+                Spacer(Modifier.height(8.dp))
+                BannerAd()
+                Spacer(Modifier.height(8.dp))
                 Text("${index + 1} / ${lessons.size}", color = Purple, fontWeight = FontWeight.Bold)
                 Text(lesson.title, fontWeight = FontWeight.Bold, color = Navy, fontSize = 18.sp)
                 Text("by ${course.channel} • YouTube", color = Color.Gray)
