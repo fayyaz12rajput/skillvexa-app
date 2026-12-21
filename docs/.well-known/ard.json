@@ -1,0 +1,54 @@
+{
+  "version": "1.0",
+  "name": "Skillvexa",
+  "description": "Free Android learning app: worldwide YouTube courses in English, Hindi, Urdu, Arabic and Spanish, with enroll, progress, quiz and AI Tutor.",
+  "url": "https://fayyaz12rajput.github.io/skillvexa-app/",
+  "publisher": {
+    "type": "Person",
+    "name": "Muhammad Fayyaz",
+    "email": "mfayyazrajput1@gmail.com"
+  },
+  "application": {
+    "type": "MobileApplication",
+    "name": "Skillvexa",
+    "operatingSystem": "Android",
+    "package": "com.skillvexa.app",
+    "downloadUrl": "https://github.com/fayyaz12rajput/skillvexa-app/releases/latest",
+    "versionUrl": "https://fayyaz12rajput.github.io/skillvexa-app/version.json"
+  },
+  "resources": [
+    {
+      "type": "llms.txt",
+      "url": "https://fayyaz12rajput.github.io/skillvexa-app/llms.txt"
+    },
+    {
+      "type": "sitemap",
+      "url": "https://fayyaz12rajput.github.io/skillvexa-app/sitemap.xml"
+    },
+    {
+      "type": "openapi",
+      "url": "https://fayyaz12rajput.github.io/skillvexa-app/openapi.json"
+    },
+    {
+      "type": "api-catalog",
+      "url": "https://fayyaz12rajput.github.io/skillvexa-app/.well-known/api-catalog"
+    }
+  ],
+  "apis": [
+    {
+      "name": "Skillvexa AI Tutor",
+      "description": "Ask course-related questions; answers in the same language as the question.",
+      "endpoint": "https://skillvexa-ai-tutor.mfayyazrajput1.workers.dev/",
+      "method": "POST",
+      "openapi": "https://fayyaz12rajput.github.io/skillvexa-app/openapi.json"
+    },
+    {
+      "name": "Skillvexa Version",
+      "description": "Latest/minimum supported app version for forced update.",
+      "endpoint": "https://fayyaz12rajput.github.io/skillvexa-app/version.json",
+      "method": "GET"
+    }
+  ],
+  "mcp": null,
+  "mcpNote": "No live MCP server: static GitHub Pages site."
+}
