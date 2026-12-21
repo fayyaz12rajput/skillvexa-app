@@ -502,8 +502,8 @@ private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
     val url = rawUrl.trim()
     if (url.isBlank() || url == "about:blank") return false
     val videoId = Regex("[?&]v=([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
-        ?: Regex("youtu\.be/([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
-        ?: Regex("youtube\.com/(?:shorts|live)/([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
+        ?: Regex("youtu\\.be/([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
+        ?: Regex("youtube\\.com/(?:shorts|live)/([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
     val isYouTube = url.contains("youtube.com") || url.contains("youtu.be") ||
         url.startsWith("vnd.youtube:") || url.startsWith("youtube:")
     if (isYouTube && videoId != null) { loadYouTubeEmbed(view, videoId); return true }
