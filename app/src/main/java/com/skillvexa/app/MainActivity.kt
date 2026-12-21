@@ -4,9 +4,13 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -36,7 +40,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -207,20 +215,20 @@ class MainActivity : ComponentActivity() {
                     } else msg = "Google login fail: ${t.exception?.message}"
                 }
             } catch (e: Exception) { busy = false; msg = "Google login fail: ${e.message}" }
-        } else { busy = false; msg = "Google login cancel ho gaya." }
+        } else { busy = false; msg = "Google sign-in was canceled." }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
         Image(painterResource(R.drawable.logo_text), null, Modifier.fillMaxWidth().height(110.dp), contentScale = ContentScale.Fit)
         Text(if (signup) "Create account" else "Welcome back", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Navy)
-        Text("Gmail hi tumhara username hoga.", color = Color.Gray); Spacer(Modifier.height(16.dp))
+        Text("Your Gmail address is your username.", color = Color.Gray); Spacer(Modifier.height(16.dp))
         if (signup) OutlinedTextField(name, { name = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(email, { email = it.trim() }, label = { Text("Gmail") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(pass, { pass = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
         if (msg.isNotBlank()) Text(msg, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(12.dp))
         Button(onClick = {
-            if (email.isBlank() || pass.length < 6) { msg = "Gmail aur kam az kam 6 characters ka password likho."; return@Button }
+            if (email.isBlank() || pass.length < 6) { msg = "Enter your Gmail address and a password of at least 6 characters."; return@Button }
             busy = true
             val auth = FirebaseAuth.getInstance()
             val task = if (signup) auth.createUserWithEmailAndPassword(email, pass) else auth.signInWithEmailAndPassword(email, pass)
@@ -232,15 +240,15 @@ class MainActivity : ComponentActivity() {
         }, Modifier.fillMaxWidth().height(52.dp), enabled = !busy) { Text(if (signup) "Sign up" else "Login") }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = {
-            if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) { msg = "Google login abhi setup nahi (Firebase web client ID baaki hai). Gmail se login karen."; return@OutlinedButton }
+            if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) { msg = "Google sign-in is not available yet. Please sign in with your Gmail address."; return@OutlinedButton }
             busy = true
             val opts = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                 .requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID).requestEmail().build()
             googleLauncher.launch(GoogleSignIn.getClient(ctx, opts).signInIntent)
         }, Modifier.fillMaxWidth().height(52.dp), enabled = !busy) { Text("Continue with Google") }
-        TextButton(onClick = { signup = !signup }) { Text(if (signup) "Account hai? Login karen" else "Account nahi? Sign up karen") }
+        TextButton(onClick = { signup = !signup }) { Text(if (signup) "Already have an account? Log in" else "New to Skillvexa? Sign up") }
         OutlinedButton(onClick = onGuest, Modifier.fillMaxWidth().height(50.dp)) { Text("Continue as Guest") }
-        Text("Guest mode mein courses dekh sakte hain; progress sirf is device par save hogi.", color = Color.Gray, fontSize = 12.sp)
+        Text("Browse courses as a guest. Your progress will be saved on this device only.", color = Color.Gray, fontSize = 12.sp)
         LegalLinks()
     }
 }
@@ -249,7 +257,7 @@ class MainActivity : ComponentActivity() {
     var name by remember { mutableStateOf(store.fullName) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
         Image(painterResource(R.drawable.logo_icon), null, Modifier.size(110.dp).align(Alignment.CenterHorizontally))
-        Text("Apna profile mukammal karen", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Text("Complete your profile", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(name, { name = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(store.email, {}, label = { Text("Gmail (username)") }, enabled = false, modifier = Modifier.fillMaxWidth())
@@ -309,23 +317,35 @@ class MainActivity : ComponentActivity() {
     }, bottomBar = { BottomNav("home", nav) }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
+                // Slim website-style search bar at the very top, above the hero banner.
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search courses (e.g. Python, Photoshop)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = { Icon(Icons.Default.Search, "Search", tint = Purple) },
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            Analytics.courseSearch(query, lang, cat)
+                            loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" })
+                        }) { Icon(Icons.Default.ArrowForward, "Search", tint = Purple) }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        Analytics.courseSearch(query, lang, cat)
+                        loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" })
+                    }),
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                )
+                Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                     .background(Brush.horizontalGradient(listOf(Purple, Color(0xFF4338CA), Cyan))).padding(20.dp)) {
                     Column {
-                        Text("Assalam-o-Alaikum, ${store.fullName.ifBlank { "Learner" }}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("Welcome, ${store.fullName.ifBlank { "Learner" }}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                         Text("Learn Skills. Build Your Future.", color = Color.White)
-                        Text("${enrollments.size} enrolled course(s) • Duniya bhar ke courses", color = Color.White)
+                        Text("${enrollments.size} enrolled course(s) • Courses from around the world", color = Color.White)
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row {
-                    OutlinedTextField(query, { query = it }, label = { Text("Course search karen (e.g. Python, Photoshop)") }, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    Button(onClick = {
-                        Analytics.courseSearch(query, lang, cat)
-                        if (query.isBlank()) loadLive(Seed.categoryQueries[cat] ?: "full course")
-                        else loadLive(query)
-                    }, Modifier.height(56.dp)) { Icon(Icons.Default.Search, null) }
                 }
                 Text("Language section", fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.padding(top = 10.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -343,8 +363,8 @@ class MainActivity : ComponentActivity() {
                 Text(
                     when {
                         live -> "Live YouTube courses • ${if (lang == "All") "All languages" else lang} • $cat"
-                        YouTubeApi.hasKey -> "Curated catalogue • ${courses.size} courses"
-                        else -> "Note: YouTube API key lagne par duniya bhar ke live courses search honge. Abhi ${Seed.courses.size} curated courses (English/Hindi/Urdu/Arabic/Spanish) dikh rahe hain."
+                        YouTubeApi.hasKey -> "Curated catalog • ${courses.size} courses"
+                        else -> "Showing ${Seed.courses.size} curated courses in English, Hindi, Urdu, Arabic, and Spanish."
                     }, color = Color.Gray, fontSize = 12.sp)
             }
             item { BannerAd() }
@@ -356,11 +376,11 @@ class MainActivity : ComponentActivity() {
             }
             if (live && nextPage.isNotBlank()) item {
                 Button(onClick = { loadLive(lastQuery, append = true) }, Modifier.fillMaxWidth().height(50.dp), enabled = !loading) {
-                    Text(if (loading) "Load ho raha hai..." else "Load More Courses")
+                    Text(if (loading) "Loading..." else "Load More Courses")
                 }
             }
             if (!loading && courses.isEmpty()) item {
-                Text("Is section mein course nahi mila. Doosri language/category try karen.", color = Color.Gray)
+                Text("No courses found in this section. Try another language or category.", color = Color.Gray)
             }
             item { BannerAd(); Spacer(Modifier.height(24.dp)) }
         }
@@ -387,7 +407,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (e != null) {
                     LinearProgressIndicator(progress = { e.percent / 100f }, modifier = Modifier.fillMaxWidth(), color = Success)
-                    Text("${e.percent}% complete • ${100 - e.percent}% baaki", fontSize = 12.sp, color = Success)
+                    Text("${e.percent}% complete • ${100 - e.percent}% remaining", fontSize = 12.sp, color = Success)
                 }
             }
         }
@@ -412,7 +432,7 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.padding(16.dp)) {
                 if (enrollment == null) Button(onClick = { onEnroll(effective, lessons.size) }, Modifier.fillMaxWidth().height(54.dp)) { Text("Enroll Now") }
                 else {
-                    Text("${enrollment.percent}% complete • ${100 - enrollment.percent}% baaki", color = Success, fontWeight = FontWeight.Bold)
+                    Text("${enrollment.percent}% complete • ${100 - enrollment.percent}% remaining", color = Success, fontWeight = FontWeight.Bold)
                     LinearProgressIndicator(progress = { enrollment.percent / 100f }, modifier = Modifier.fillMaxWidth(), color = Success)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -431,15 +451,15 @@ class MainActivity : ComponentActivity() {
             item {
                 if (effective.thumbnail.isNotBlank()) AsyncImage(effective.thumbnail, null, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
                 Text(effective.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
-                Text("Course by ${effective.channel} on YouTube • ${effective.language} • ${effective.category} • Videos official YouTube player mein chalengi.", color = Color.Gray)
+                Text("Course by ${effective.channel} on YouTube • ${effective.language} • ${effective.category} • Videos play in the official YouTube player.", color = Color.Gray)
                 if (effective.description.isNotBlank()) Text(effective.description)
                 Spacer(Modifier.height(8.dp))
-                Text("Is course mein aap seekhenge:", fontWeight = FontWeight.Bold, color = Navy)
+                Text("What you will learn in this course:", fontWeight = FontWeight.Bold, color = Navy)
                 effective.learn.forEach { Row { Icon(Icons.Default.CheckCircle, null, tint = Success, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(it) } }
                 Spacer(Modifier.height(8.dp))
                 Text("Lessons (${lessons.size})", fontWeight = FontWeight.Bold, color = Navy)
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (!loading && lessons.isEmpty()) Text("Lessons load nahi hue. YouTube API key / internet check karen.", color = Color.Gray)
+                if (!loading && lessons.isEmpty()) Text("Lessons could not be loaded. Please check your internet connection and try again.", color = Color.Gray)
             }
             items(lessons.withIndex().toList()) { (i, l) ->
                 val done = enrollment?.completed?.contains(l.videoId) == true
@@ -456,6 +476,48 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
+/** Loads the official YouTube IFrame embed full-frame inside the WebView. */
+private fun loadYouTubeEmbed(view: WebView, videoId: String) {
+    val html = """
+        <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>html,body{margin:0;padding:0;background:#000;height:100%}
+        iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style></head>
+        <body><iframe src="https://www.youtube.com/embed/$videoId?rel=0&playsinline=1&origin=https://fayyaz12rajput.github.io"
+        title="YouTube video player" frameborder="0"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></body></html>
+    """.trimIndent()
+    view.loadDataWithBaseURL(
+        "https://fayyaz12rajput.github.io/skillvexa-app/", html, "text/html", "UTF-8", null)
+}
+
+/**
+ * Keeps playback inside the app: intent://, youtube:// and YouTube watch
+ * links are converted back to the https embed instead of showing
+ * ERR_UNKNOWN_URL_SCHEME or leaving for the YouTube app.
+ * Returns true when the navigation was handled here.
+ */
+private fun handlePlayerUrl(view: WebView, rawUrl: String): Boolean {
+    val url = rawUrl.trim()
+    if (url.isBlank() || url == "about:blank") return false
+    val videoId = Regex("[?&]v=([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
+        ?: Regex("youtu\.be/([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
+        ?: Regex("youtube\.com/(?:shorts|live)/([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
+    val isYouTube = url.contains("youtube.com") || url.contains("youtu.be") ||
+        url.startsWith("vnd.youtube:") || url.startsWith("youtube:")
+    if (isYouTube && videoId != null) { loadYouTubeEmbed(view, videoId); return true }
+    if (url.startsWith("intent://") || url.startsWith("market://") ||
+        url.startsWith("vnd.youtube:") || url.startsWith("youtube:")) {
+        // Rebuild the https equivalent: intent://m.youtube.com/watch?v=..#Intent;..
+        val https = "https://" + url.substringAfter("://").substringBefore("#")
+        val id = Regex("[?&]v=([A-Za-z0-9_-]{6,})").find(https)?.groupValues?.get(1)
+        if (id != null) loadYouTubeEmbed(view, id) else view.loadUrl(https)
+        return true
+    }
+    return false // ordinary https links (embed, accounts) load normally
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun PlayerScreen(course: Course, lessons: List<Lesson>, index: Int, enrollment: Enrollment?, onBack: () -> Unit, onIndex: (Int) -> Unit, onComplete: (String) -> Unit, onAi: () -> Unit) {
     val lesson = lessons.getOrNull(index)
@@ -465,27 +527,61 @@ class MainActivity : ComponentActivity() {
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
         actions = { IconButton(onClick = onAi) { Icon(Icons.Default.SmartToy, "AI Tutor", tint = Purple) } }) }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp)) {
-            if (lesson == null) { Text("Video nahi mila."); return@Column }
-            // Official YouTube IFrame embed only.
+            if (lesson == null) { Text("Video not found."); return@Column }
+            // Official YouTube IFrame embed only, full-frame 16:9.
+            // Loaded with a real https base URL + origin so YouTube does not
+            // reject the embed (Error 153) the way a bare loadUrl(embed) does.
             AndroidView(factory = { ctx ->
                 WebView(ctx).apply {
-                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true
-                    webViewClient = WebViewClient(); webChromeClient = WebChromeClient()
-                    tag = "https://www.youtube.com/embed/${lesson.videoId}?rel=0&playsinline=1"; loadUrl(tag as String)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                            handlePlayerUrl(view, request.url?.toString() ?: "")
+                        @Deprecated("Deprecated in Java")
+                        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+                            handlePlayerUrl(view, url)
+                    }
+                    webChromeClient = object : WebChromeClient() {
+                        private var customView: View? = null
+                        private var callback: CustomViewCallback? = null
+                        override fun onShowCustomView(view: View, cb: CustomViewCallback) {
+                            val act = ctx as? Activity ?: return
+                            if (customView != null) { cb.onCustomViewHidden(); return }
+                            customView = view; callback = cb
+                            (act.window.decorView as ViewGroup).addView(
+                                view, FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT))
+                        }
+                        override fun onHideCustomView() {
+                            val act = ctx as? Activity
+                            customView?.let { (act?.window?.decorView as? ViewGroup)?.removeView(it) }
+                            customView = null
+                            callback?.onCustomViewHidden(); callback = null
+                        }
+                    }
+                    tag = lesson.videoId
+                    loadYouTubeEmbed(this, lesson.videoId)
                 }
-            }, update = { val u = "https://www.youtube.com/embed/${lesson.videoId}?rel=0&playsinline=1"; if (it.tag != u) { it.tag = u; it.loadUrl(u) } },
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)))
+            }, update = { view ->
+                if (view.tag != lesson.videoId) { view.tag = lesson.videoId; loadYouTubeEmbed(view, lesson.videoId) }
+            }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)))
             Spacer(Modifier.height(12.dp))
             Text("${index + 1} / ${lessons.size}", color = Purple, fontWeight = FontWeight.Bold)
             Text(lesson.title, fontWeight = FontWeight.Bold, color = Navy, fontSize = 18.sp)
             Text("by ${course.channel} • YouTube", color = Color.Gray)
             if (enrollment != null) {
                 LinearProgressIndicator(progress = { enrollment.percent / 100f }, modifier = Modifier.fillMaxWidth(), color = Success)
-                Text("${enrollment.percent}% complete • ${100 - enrollment.percent}% baaki", color = Success)
+                Text("${enrollment.percent}% complete • ${100 - enrollment.percent}% remaining", color = Success)
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { if (index > 0) onIndex(index - 1) }, Modifier.weight(1f), enabled = index > 0) { Text("Previous") }
+                OutlinedButton(onClick = { if (index > 0) onIndex(index - 1) }, Modifier.weight(1f).height(48.dp), enabled = index > 0, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Previous", maxLines = 1, softWrap = false, fontSize = 13.sp) }
                 Button(onClick = {
                     Analytics.lessonComplete(course, lesson, index)
                     if (enrollment != null && (enrollment.completed + lesson.videoId).size >= lessons.size) Analytics.courseComplete(course)
@@ -501,11 +597,11 @@ class MainActivity : ComponentActivity() {
                             InterstitialAds.showAfterVideo(activity) { onIndex(index + 1) }
                         index < lessons.lastIndex -> onIndex(index + 1)
                     }
-                }, Modifier.weight(1f)) { Text("Mark Complete") }
-                OutlinedButton(onClick = { if (index < lessons.lastIndex) onIndex(index + 1) }, Modifier.weight(1f), enabled = index < lessons.lastIndex) { Text("Next") }
+                }, Modifier.weight(1.4f).height(48.dp), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Mark Complete", maxLines = 1, softWrap = false, fontSize = 13.sp) }
+                OutlinedButton(onClick = { if (index < lessons.lastIndex) onIndex(index + 1) }, Modifier.weight(1f).height(48.dp), enabled = index < lessons.lastIndex, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Next", maxLines = 1, softWrap = false, fontSize = 13.sp) }
             }
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onAi, Modifier.fillMaxWidth()) { Icon(Icons.Default.SmartToy, null); Spacer(Modifier.width(6.dp)); Text("AI Tutor se is video par sawal poochhen") }
+            OutlinedButton(onClick = onAi, Modifier.fillMaxWidth()) { Icon(Icons.Default.SmartToy, null); Spacer(Modifier.width(6.dp)); Text("Ask AI Tutor about this video") }
             Spacer(Modifier.height(16.dp))
             BannerAd() // below controls, never over the YouTube player
         }
@@ -518,7 +614,7 @@ class MainActivity : ComponentActivity() {
     Scaffold(topBar = { TopAppBar(title = { Text("My Enrolled Courses", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } }) },
         bottomBar = { BottomNav("enrolled", nav) }) { pad ->
-        if (enrollments.isEmpty()) Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { Text("Abhi koi course enroll nahi kiya.") }
+        if (enrollments.isEmpty()) Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { Text("You have not enrolled in any courses yet.") }
         else LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BannerAd() }
             itemsIndexed(enrollments.values.toList()) { idx, e ->
@@ -545,7 +641,7 @@ class MainActivity : ComponentActivity() {
     Scaffold(topBar = { TopAppBar(title = { Text("Final Quiz", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { Text("${course.title} • ${questions.size} MCQs • Pass: 80% se zyada", fontWeight = FontWeight.Bold, color = Navy); BannerAd() }
+            item { Text("${course.title} • ${questions.size} questions • Pass: above 80%", fontWeight = FontWeight.Bold, color = Navy); BannerAd() }
             items(questions.withIndex().toList()) { (qi, q) ->
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC))) {
                     Column(Modifier.padding(14.dp)) {
@@ -568,9 +664,9 @@ class MainActivity : ComponentActivity() {
                     result = score; Analytics.quizComplete(course, score, score > 80, questions.size); onDone(score)
                 }, Modifier.fillMaxWidth().height(52.dp), enabled = answers.size == questions.size) { Text("Submit Quiz (${answers.size}/${questions.size})") }
                 else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (result!! > 80) "Congratulations! Pass ✓" else "Dobara try karen", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (result!! > 80) Success else Navy)
+                    Text(if (result!! > 80) "Congratulations! Pass ✓" else "Try Again", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (result!! > 80) Success else Navy)
                     Text("Score: ${result}%", fontSize = 18.sp)
-                    Button(onClick = onBack) { Text("Course par wapas") }
+                    Button(onClick = onBack) { Text("Back to Course") }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -584,15 +680,15 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
     var input by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     var messages by remember(courseTitle, videoTitle) {
         mutableStateOf(listOf(ChatMsg(false,
-            if (courseTitle.isBlank()) "Assalam-o-Alaikum! Main Skillvexa AI Tutor hun. Course se related sawal poochhen."
-            else "Assalam-o-Alaikum! '${courseTitle}'${if (videoTitle.isNotBlank()) " / '$videoTitle'" else ""} par sawal poochhen, main samjha dunga.")))
+            if (courseTitle.isBlank()) "Hello! I am the Skillvexa AI Tutor. Ask me anything about your course."
+            else "Hello! Ask me anything about '${courseTitle}'${if (videoTitle.isNotBlank()) " / '$videoTitle'" else ""}, and I will explain it step by step.")))
     }
     val scope = rememberCoroutineScope()
     Scaffold(topBar = { TopAppBar(title = { Text("AI Tutor", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) },
         bottomBar = {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, label = { Text("Apna sawal likhen…") }, modifier = Modifier.weight(1f), enabled = !busy)
+                OutlinedTextField(input, { input = it }, placeholder = { Text("Type your question…") }, singleLine = true, modifier = Modifier.weight(1f), enabled = !busy)
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = {
                     val q = input.trim(); if (q.isBlank()) return@Button
@@ -608,7 +704,7 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
             item { BannerAd() }
             if (!AiTutor.configured) item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7ED))) {
-                    Text("AI Tutor backend abhi setup nahi hua — jawab tab milega jab secure server endpoint lag jayega. App mein koi API key nahi rakhi jati.",
+                    Text("AI Tutor is not available right now. Please try again later.",
                         Modifier.padding(12.dp), color = Charcoal)
                 }
             }
@@ -620,7 +716,7 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
                     }
                 }
             }
-            if (busy) item { Row { CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("AI Tutor soch raha hai…") } }
+            if (busy) item { Row { CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("AI Tutor is thinking…") } }
         }
     }
 }
@@ -664,8 +760,8 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
                         if (t.isSuccessful) finishLocal()
                         else {
                             busy = false
-                            msg = "Security ke liye dobara login karke phir Delete Account try karen. " +
-                                "Ya ${BuildConfig.DELETE_ACCOUNT_URL} par request bhejen."
+                            msg = "For security, please log in again and then try Delete Account. " +
+                                "Or submit a request at ${BuildConfig.DELETE_ACCOUNT_URL}."
                         }
                     }
                 }
@@ -698,26 +794,26 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
             OutlinedButton(onClick = { activity?.let { Ads.showPrivacyOptions(it) } }, Modifier.fillMaxWidth()) {
                 Text("Ad Privacy Choices")
             }
-            Text("Skillvexa courses YouTube channels ke hain, credit har course par diya jata hai. " +
-                "Videos official YouTube player mein chalti hain. Skillvexa koi degree ya accredited qualification nahi deta.",
+            Text("Skillvexa courses belong to their YouTube channels, and credit is shown on every course. " +
+                "Videos play in the official YouTube player. Skillvexa does not award degrees or accredited qualifications.",
                 color = Color.Gray, fontSize = 13.sp)
             HorizontalDivider()
             OutlinedButton(onClick = onLogout, Modifier.fillMaxWidth().height(50.dp)) { Text("Logout") }
             Button(onClick = { confirm = true }, Modifier.fillMaxWidth().height(52.dp), enabled = !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-                Text(if (busy) "Delete ho raha hai..." else "Delete Account & Data")
+                Text(if (busy) "Deleting..." else "Delete Account & Data")
             }
             if (msg.isNotBlank()) Text(msg, color = MaterialTheme.colorScheme.error)
-            Text("Account delete karne se profile, enrollments, progress aur quiz scores " +
-                "Firebase aur is device se delete ho jayenge. Ye wapas nahi aayega.",
+            Text("Deleting your account removes your profile, enrollments, progress, and quiz scores " +
+                "from our servers and this device. This cannot be undone.",
                 color = Color.Gray, fontSize = 13.sp)
             BannerAd()
         }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Account delete karen?") },
-        text = { Text("Aapka Skillvexa account aur saara learning data hamesha ke liye delete ho jayega.") },
+        title = { Text("Delete your account?") },
+        text = { Text("Your Skillvexa account and all learning data will be permanently deleted.") },
         confirmButton = {
             TextButton(onClick = { confirm = false; deleteAccount() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
         },

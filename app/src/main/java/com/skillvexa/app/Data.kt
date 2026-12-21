@@ -57,7 +57,7 @@ object Seed {
 
     private fun searchCourse(id: String, title: String, channel: String, cat: String, lang: String, country: String, query: String) =
         Course(id, title, channel, cat, "",
-            "$title by $channel ($lang). Live playlist YouTube se load hogi.",
+            "$title by $channel ($lang). Lessons load from the official YouTube playlist.",
             listOf("Complete playlist lessons in order", "Learn from $channel", "Practice with every video", "Final quiz at the end"),
             0, lang, country, query)
 

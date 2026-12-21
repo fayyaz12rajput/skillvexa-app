@@ -18,7 +18,7 @@ object AiTutor {
     val configured get() = BuildConfig.AI_ENDPOINT.isNotBlank()
 
     fun ask(question: String, courseTitle: String, channel: String, videoTitle: String): String {
-        if (!configured) return "AI Tutor abhi setup nahi hua. Admin ko backend endpoint lagana hoga (README dekhen). / AI Tutor is not set up yet."
+        if (!configured) return "AI Tutor is not set up yet. Please try again later."
         return try {
             val body = JSONObject()
                 .put("question", question).put("courseTitle", courseTitle)
@@ -27,11 +27,11 @@ object AiTutor {
             val req = Request.Builder().url(BuildConfig.AI_ENDPOINT).post(body).build()
             client.newCall(req).execute().use { r ->
                 val text = r.body?.string() ?: ""
-                if (!r.isSuccessful) "AI Tutor se jawab nahi mila (server error ${r.code}). Thodi der baad try karen."
-                else JSONObject(text).optString("answer").ifBlank { "AI Tutor ne khaali jawab bheja. Dobara poochhen." }
+                if (!r.isSuccessful) "AI Tutor could not respond (server error ${r.code}). Please try again later."
+                else JSONObject(text).optString("answer").ifBlank { "AI Tutor sent an empty response. Please ask again." }
             }
         } catch (e: Exception) {
-            "Internet/server masla hai. Connection check karke dobara try karen."
+            "Connection problem. Please check your internet connection and try again."
         }
     }
 }

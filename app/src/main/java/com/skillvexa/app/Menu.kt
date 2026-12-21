@@ -48,63 +48,131 @@ object MenuData {
         CategoryGroup("School/College", Icons.Default.School, listOf("Mathematics", "Physics", "Chemistry", "Biology", "Computer Science").map { MiniCategory(it, it) }),
     )
 
-    // Info page key -> (title, body). Simple English / Roman Urdu mix.
+    // Info page key -> (title, body). All UI text is in US English.
     val pages: Map<String, Pair<String, String>> = mapOf(
         "about" to ("About Us" to
-            "Skillvexa ek learning app hai jahan aap duniya bhar ke YouTube course playlists se skills seekh sakte hain — English, Hindi, Urdu, Arabic aur Spanish sections mein.\n\n" +
-            "Har course ek YouTube playlist hai aur channel ka naam har course par saaf likha hota hai. Videos official YouTube player mein chalti hain.\n\n" +
-            "Skillvexa koi degree ya accredited qualification nahi deta. Ye sirf seekhne ke liye hai: enroll karen, lessons complete karen, progress dekhen aur final quiz se apni samajh check karen.\n\n" +
+            "Skillvexa is a learning app where you can build skills from YouTube course playlists from around the world, with English, Hindi, Urdu, Arabic, and Spanish sections.
+
+" +
+            "Every course is a YouTube playlist, and the channel name is clearly shown on every course. Videos play in the official YouTube player.
+
+" +
+            "Skillvexa does not award degrees or accredited qualifications. It is made for learning: enroll in a course, complete the lessons, track your progress, and check your understanding with the final quiz.
+
+" +
             "Learn Skills. Build Your Future."),
         "how_to_learn" to ("How to Learn" to
-            "1. Language section chunen: English, Hindi, Urdu, Arabic ya Spanish.\n" +
-            "2. Category ya mini-category chunen, jaise Programming > Python, ya Graphic Designing > Photoshop.\n" +
-            "3. Course kholen aur 'Is course mein aap seekhenge' wali detail parhen.\n" +
-            "4. Neeche Enroll button dabayen.\n" +
-            "5. Lessons ek ek karke dekhen. Video ke baad Mark Complete dabayen, next video khul jayegi.\n" +
-            "6. Enrolled section mein dekhen kitne percent complete hua aur kitna baaki hai.\n" +
-            "7. Samajh na aaye to AI Tutor se usi course/video par sawal poochhen.\n" +
-            "8. Course 100% complete ho jaye to Final Quiz den."),
+            "1. Choose a language section: English, Hindi, Urdu, Arabic, or Spanish.
+" +
+            "2. Choose a category or subcategory, such as Programming > Python or Graphic Designing > Photoshop.
+" +
+            "3. Open a course and read the \"What you will learn\" section.
+" +
+            "4. Tap the Enroll button at the bottom.
+" +
+            "5. Watch the lessons one by one. After each video, tap Mark Complete to open the next video.
+" +
+            "6. Check your completed and remaining percentage in the Enrolled section.
+" +
+            "7. If anything is unclear, ask the AI Tutor about that course or video.
+" +
+            "8. When the course is 100% complete, take the Final Quiz."),
         "how_to_enroll" to ("How to Enroll" to
-            "1. Home ya Categories se apna course chunen. Search se bhi course mil sakta hai.\n" +
-            "2. Course detail page par pehle ye parhen ke is playlist mein aap kya kya seekhenge, aur lessons ki list dekhen.\n" +
-            "3. Page ke neeche Enroll Now button dabayen.\n" +
-            "4. Course aapke Enrolled / My Courses section mein chala jayega.\n" +
-            "5. Wahan har course ka percent complete aur percent baaki dikhega.\n" +
-            "6. Enroll ke baghair videos play nahi hoti — pehle enroll, phir learning shuru."),
+            "1. Choose a course from Home or Categories, or find one with Search.
+" +
+            "2. On the course details page, first read what you will learn and review the lesson list.
+" +
+            "3. Tap the Enroll Now button at the bottom of the page.
+" +
+            "4. The course will be added to your Enrolled / My Courses section.
+" +
+            "5. There you can see the completed and remaining percentage for every course.
+" +
+            "6. Videos unlock after enrollment, so enroll first and then start learning."),
         "quiz_system" to ("Quiz System" to
-            "Jab course 100% complete ho jaye, Final Quiz khulta hai.\n\n" +
-            "• Maximum 20 MCQs (multiple choice sawal) hote hain.\n" +
-            "• Har sawal ke options mein se sahi jawab chunen.\n" +
-            "• 80% se zyada score aaye to Pass.\n" +
-            "• Score kam aaye to dobara try kar sakte hain — pehle lessons dobara dekh lena behtar hai.\n" +
-            "• Quiz score aapke Enrolled course par save ho jata hai.\n\n" +
-            "Quiz sirf apni samajh check karne ke liye hai."),
+            "The Final Quiz unlocks when a course is 100% complete.
+
+" +
+            "• Up to 20 multiple-choice questions.
+" +
+            "• Choose the correct answer for each question.
+" +
+            "• Score above 80% to pass.
+" +
+            "• If your score is low, you can try again. Reviewing the lessons first is recommended.
+" +
+            "• Your quiz score is saved with the enrolled course.
+
+" +
+            "The quiz is only for checking your own understanding."),
         "login_system" to ("Login / Signup System" to
-            "Skillvexa mein login do tareeqon se hota hai:\n\n" +
-            "1. Google account se — Continue with Google dabayen, direct login ho jayega.\n" +
-            "2. Gmail se signup — apna Gmail aur password likh kar account banayen. Gmail hi aapka username hoga.\n\n" +
-            "Login ke baad profile mein sirf apna full name aur Gmail hota hai. Koi identity document ya address nahi manga jata.\n\n" +
-            "Guest mode bhi hai: baghair account courses dekh sakte hain, lekin progress sirf is device par save hogi. Account se progress aapke account mein save hoti hai.\n\n" +
-            "Account delete karna ho to Settings > Delete Account & Data."),
+            "You can sign in to Skillvexa in two ways:
+
+" +
+            "1. With your Google account. Tap Continue with Google to sign in directly.
+" +
+            "2. With Gmail. Create an account with your Gmail address and a password. Your Gmail address is your username.
+
+" +
+            "Your profile only contains your full name and Gmail address. No identity documents or home address are requested.
+
+" +
+            "Guest mode is also available. You can browse courses without an account, but your progress is saved on this device only. With an account, your progress is saved to your account.
+
+" +
+            "To delete your account, go to Settings > Delete Account & Data."),
         "search_help" to ("Search System" to
-            "Home page par search bar mein topic likhen, jaise 'Python', 'Photoshop' ya 'Video Editing', phir search button dabayen.\n\n" +
-            "• Search aapke selected language section ke andar hoti hai: Hindi section mein Hindi courses, Urdu mein Urdu, English mein English.\n" +
-            "• Results duniya bhar ki YouTube course playlists se aate hain.\n" +
-            "• Load More dabane se aur courses aate hain.\n" +
-            "• Category aur mini-category se bhi courses milte hain, jaise Programming > Java.\n\n" +
-            "Note: Live search ke liye internet chahiye. Baghair internet curated catalogue dikhega."),
+            "Type a topic in the search bar at the top of the Home page, such as \"Python\", \"Photoshop\", or \"Video Editing\", then tap the search button.
+
+" +
+            "• Search works inside your selected language section: Hindi courses in the Hindi section, Urdu courses in Urdu, and English courses in English.
+" +
+            "• Results come from YouTube course playlists from around the world.
+" +
+            "• Tap Load More to see more courses.
+" +
+            "• You can also browse by category and subcategory, such as Programming > Java.
+
+" +
+            "Note: Live search requires an internet connection. Without internet, the curated catalog is shown."),
         "faq" to ("Help / FAQ" to
-            "Sawal: Course kaise shuru karun?\nJawab: Course kholen, detail parhen, neeche Enroll dabayen, phir lessons dekhen.\n\n" +
-            "Sawal: Videos kahan chalti hain?\nJawab: App ke andar official YouTube player mein. Sirf usi playlist ki videos chalti hain.\n\n" +
-            "Sawal: Progress kaise pata chalega?\nJawab: Enrolled section mein har course ka percent complete aur baaki dikhta hai.\n\n" +
-            "Sawal: Quiz kab hota hai?\nJawab: Course 100% complete hone par. 20 MCQs, 80% se zyada par Pass.\n\n" +
-            "Sawal: AI Tutor kya hai?\nJawab: Course se related sawal poochhen, AI Tutor jawab dega. Player aur course page se bhi khulta hai.\n\n" +
-            "Sawal: Language kaise badlun?\nJawab: Home par language section chunen — English, Hindi, Urdu, Arabic, Spanish.\n\n" +
-            "Sawal: Account delete kaise karun?\nJawab: Menu > Settings > Delete Account & Data.\n\n" +
-            "Sawal: Ads kyun aate hain?\nJawab: App free hai, ads se chalta hai. Video complete hone par chhota ad aata hai, phir next video."),
+            "Q: How do I start a course?
+A: Open the course, read the details, tap Enroll at the bottom, and start the lessons.
+
+" +
+            "Q: Where do the videos play?
+A: Inside the app in the official YouTube player. Only videos from that playlist are played.
+
+" +
+            "Q: How can I check my progress?
+A: The Enrolled section shows the completed and remaining percentage for every course.
+
+" +
+            "Q: When can I take the quiz?
+A: When the course is 100% complete. There are up to 20 questions, and you pass with a score above 80%.
+
+" +
+            "Q: What is the AI Tutor?
+A: Ask a question about your course and the AI Tutor will answer. You can open it from the player and the course page.
+
+" +
+            "Q: How do I change the language section?
+A: Choose a language section on Home: English, Hindi, Urdu, Arabic, or Spanish.
+
+" +
+            "Q: How do I delete my account?
+A: Go to Menu > Settings > Delete Account & Data.
+
+" +
+            "Q: Why are there ads?
+A: The app is free and supported by ads. A short ad may appear after a video, then the next video opens."),
         "contact" to ("Contact / Support" to
-            "Koi sawal, masla ya suggestion ho to email karen:\n\nmfayyazrajput1@gmail.com\n\n" +
-            "Email mein apna masla saaf likhen aur ho sake to screenshot bhi bhejen, taake jaldi madad ho sake."),
+            "For questions, problems, or suggestions, email us at:
+
+mfayyazrajput1@gmail.com
+
+" +
+            "Please describe the problem clearly and include a screenshot if possible so we can help you faster."),
     )
 }
 
@@ -124,12 +192,13 @@ class NavActions(
 
 @Composable
 fun BottomNav(current: String, nav: NavActions) {
+    // Icons only, no text labels (content descriptions keep it accessible).
     NavigationBar(containerColor = Color.White) {
-        NavigationBarItem(current == "home", nav.home, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home") })
-        NavigationBarItem(current == "categories", nav.categories, icon = { Icon(Icons.Default.Category, null) }, label = { Text("Categories") })
-        NavigationBarItem(current == "enrolled", nav.enrolled, icon = { Icon(Icons.Default.School, null) }, label = { Text("Enrolled") })
-        NavigationBarItem(current == "ai", nav.ai, icon = { Icon(Icons.Default.SmartToy, null) }, label = { Text("AI Tutor") })
-        NavigationBarItem(current == "menu", nav.menu, icon = { Icon(Icons.Default.Menu, null) }, label = { Text("Menu") })
+        NavigationBarItem(current == "home", nav.home, icon = { Icon(Icons.Default.Home, "Home") }, alwaysShowLabel = false)
+        NavigationBarItem(current == "categories", nav.categories, icon = { Icon(Icons.Default.Category, "Categories") }, alwaysShowLabel = false)
+        NavigationBarItem(current == "enrolled", nav.enrolled, icon = { Icon(Icons.Default.School, "Enrolled") }, alwaysShowLabel = false)
+        NavigationBarItem(current == "ai", nav.ai, icon = { Icon(Icons.Default.SmartToy, "AI Tutor") }, alwaysShowLabel = false)
+        NavigationBarItem(current == "menu", nav.menu, icon = { Icon(Icons.Default.Menu, "Menu") }, alwaysShowLabel = false)
     }
 }
 
@@ -254,7 +323,7 @@ fun CategoriesScreen(store: Store, nav: NavActions, lang: String, onLang: (Strin
                                 label = { Text(if (l == "All") "🌍 All" else l) })
                         }
                     }
-                    Text("Category chunen, phir mini-category — courses usi language mein milenge.",
+                    Text("Choose a category, then a subcategory. Courses are shown in the selected language.",
                         color = Color.Gray, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     BannerAd()
@@ -392,8 +461,8 @@ fun InfoScreen(page: String, onBack: () -> Unit) {
         }
     }
     val (title, body) = MenuData.pages[page] ?: when (page) {
-        "privacy" -> "Privacy Policy" to "Privacy Policy web page par khul rahi hai. Agar na khule to browser mein ye link kholen:\n\n${BuildConfig.PRIVACY_POLICY_URL}"
-        "terms" -> "Terms" to "Terms web page par khul rahe hain. Agar na khule to browser mein ye link kholen:\n\n${BuildConfig.TERMS_URL}"
+        "privacy" -> "Privacy Policy" to "The Privacy Policy opens in your browser. If it does not open, use this link:\n\n${BuildConfig.PRIVACY_POLICY_URL}"
+        "terms" -> "Terms" to "The Terms open in your browser. If they do not open, use this link:\n\n${BuildConfig.TERMS_URL}"
         else -> "Skillvexa" to ""
     }
     Scaffold(
@@ -418,7 +487,7 @@ fun InfoScreen(page: String, onBack: () -> Unit) {
                     try {
                         ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:mfayyazrajput1@gmail.com")))
                     } catch (e: Exception) { }
-                }, Modifier.fillMaxWidth().height(50.dp)) { Text("Email karen") }
+                }, Modifier.fillMaxWidth().height(50.dp)) { Text("Send Email") }
             }
             item { BannerAd() }
         }

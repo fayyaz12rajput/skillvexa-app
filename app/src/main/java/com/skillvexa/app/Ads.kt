@@ -3,6 +3,8 @@ package com.skillvexa.app
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color as AndroidColor
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +88,19 @@ object AdUnits {
 
 object Ads {
     private var initialized = false
+    /** True only after MobileAds.initialize completes. Ad views must not
+     *  call loadAd before this (early loads fail silently / no-fill and
+     *  never recover). Compose reads this state and loads when it flips. */
+    var sdkReady by mutableStateOf(false)
+        private set
+    private val readyCallbacks = mutableListOf<() -> Unit>()
+    /** Run [cb] now if SDK ready, else queue it for init completion. */
+    fun whenReady(cb: () -> Unit) {
+        if (sdkReady) cb() else readyCallbacks.add(cb)
+    }
+    /** Retry delays for failed loads: 5s, 15s, 30s, 30s, 30s (max ~5). */
+    val RETRY_DELAYS_MS = longArrayOf(5_000, 15_000, 30_000, 30_000, 30_000)
+    val mainHandler = Handler(Looper.getMainLooper())
 
     /** UMP consent first (EEA/UK), then Mobile Ads init. Safe to call once. */
     fun init(activity: Activity) {
@@ -121,6 +137,9 @@ object Ads {
         if (sdkStarted) return
         sdkStarted = true
         MobileAds.initialize(context.applicationContext) {
+            sdkReady = true
+            val cbs = readyCallbacks.toList(); readyCallbacks.clear()
+            cbs.forEach { it() }
             InterstitialAds.preload(context.applicationContext)
             RewardedAds.preload(context.applicationContext)
         }
@@ -129,41 +148,52 @@ object Ads {
 
 /** Adaptive banner. Placed in normal layout flow, never over the player. */
 @Composable
-fun BannerAd(modifier: Modifier = Modifier) {
-    val ctx = LocalContext.current
-    val adView = remember {
-        AdView(ctx).apply {
-            adUnitId = AdUnits.banner
-            adListener = Analytics.adListener("banner")
-            setAdSize(AdSize.BANNER)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            loadAd(AdRequest.Builder().build())
-        }
-    }
-    DisposableEffect(adView) { onDispose { adView.destroy() } }
-    Box(modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-        AndroidView(factory = { adView })
-    }
-}
+fun BannerAd(modifier: Modifier = Modifier) =
+    AdViewBox(AdUnits.banner, AdSize.BANNER, "banner", modifier)
 
 /** Square box ad: medium rectangle 300x250 (1:1-style box on Home). */
 @Composable
-fun SquareAd(modifier: Modifier = Modifier) {
+fun SquareAd(modifier: Modifier = Modifier) =
+    AdViewBox(AdUnits.square, AdSize.MEDIUM_RECTANGLE, "square", modifier)
+
+/**
+ * Banner/square AdView that loads ONLY after MobileAds.initialize
+ * completes (Ads.sdkReady) and retries onAdFailedToLoad with backoff
+ * 5s/15s/30s (max 5 retries). Previously loadAd ran in remember{}
+ * before SDK init finished, so first loads failed and never retried.
+ */
+@Composable
+private fun AdViewBox(unitId: String, size: AdSize, type: String, modifier: Modifier) {
     val ctx = LocalContext.current
+    val ready = Ads.sdkReady
+    var attempt by remember { mutableStateOf(0) }
     val adView = remember {
         AdView(ctx).apply {
-            adUnitId = AdUnits.square
-            adListener = Analytics.adListener("square")
-            setAdSize(AdSize.MEDIUM_RECTANGLE)
+            adUnitId = unitId
+            setAdSize(size)
             layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            loadAd(AdRequest.Builder().build())
         }
     }
-    DisposableEffect(adView) { onDispose { adView.destroy() } }
+    // Listener wraps Analytics listener + retry scheduling.
+    DisposableEffect(adView) {
+        val analytics = Analytics.adListener(type)
+        adView.adListener = object : AdListener() {
+            override fun onAdImpression() = analytics.onAdImpression()
+            override fun onAdClicked() = analytics.onAdClicked()
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                if (attempt < Ads.RETRY_DELAYS_MS.size) {
+                    val delay = Ads.RETRY_DELAYS_MS[attempt]
+                    Ads.mainHandler.postDelayed({ attempt++ }, delay)
+                }
+            }
+        }
+        onDispose { adView.destroy() }
+    }
+    LaunchedEffect(ready, attempt) {
+        if (ready) adView.loadAd(AdRequest.Builder().build())
+    }
     Box(modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
         AndroidView(factory = { adView })
     }
@@ -177,19 +207,28 @@ fun SquareAd(modifier: Modifier = Modifier) {
 fun NativeAdBox(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     var nativeAd by remember { mutableStateOf<NativeAd?>(null) }
-    DisposableEffect(Unit) {
-        val loader = AdLoader.Builder(ctx, AdUnits.native)
+    val ready = Ads.sdkReady
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(ready, attempt) {
+        if (!ready || nativeAd != null) return@LaunchedEffect
+        AdLoader.Builder(ctx, AdUnits.native)
             .forNativeAd { ad -> nativeAd = ad }
             .withNativeAdOptions(NativeAdOptions.Builder().build())
             .withAdListener(object : AdListener() {
-                override fun onAdFailedToLoad(error: LoadAdError) { nativeAd = null }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    nativeAd = null
+                    if (attempt < Ads.RETRY_DELAYS_MS.size) {
+                        val delay = Ads.RETRY_DELAYS_MS[attempt]
+                        Ads.mainHandler.postDelayed({ attempt++ }, delay)
+                    }
+                }
                 override fun onAdImpression() { Analytics.adEvent("native", "impression") }
                 override fun onAdClicked() { Analytics.adEvent("native", "click") }
             })
             .build()
-        loader.loadAd(AdRequest.Builder().build())
-        onDispose { nativeAd?.destroy() }
+            .loadAd(AdRequest.Builder().build())
     }
+    DisposableEffect(Unit) { onDispose { nativeAd?.destroy() } }
     val ad = nativeAd ?: return
     Box(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         AndroidView(factory = { context ->
@@ -247,15 +286,25 @@ object InterstitialAds {
     private var ad: InterstitialAd? = null
     private var loading = false
     private var lastShownAt = 0L
+    private var retries = 0
     private const val CAP_MS = 3 * 60 * 1000L
 
     fun preload(context: Context) {
         if (ad != null || loading) return
+        if (!Ads.sdkReady) { Ads.whenReady { preload(context) }; return }
         loading = true
         InterstitialAd.load(context, AdUnits.interstitial, AdRequest.Builder().build(),
             object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(loaded: InterstitialAd) { ad = loaded; loading = false }
-                override fun onAdFailedToLoad(error: LoadAdError) { ad = null; loading = false }
+                override fun onAdLoaded(loaded: InterstitialAd) {
+                    ad = loaded; loading = false; retries = 0
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    ad = null; loading = false
+                    if (retries < Ads.RETRY_DELAYS_MS.size) {
+                        val delay = Ads.RETRY_DELAYS_MS[retries++]
+                        Ads.mainHandler.postDelayed({ preload(context) }, delay)
+                    }
+                }
             })
     }
 
@@ -291,14 +340,24 @@ object InterstitialAds {
 object RewardedAds {
     private var ad: RewardedAd? = null
     private var loading = false
+    private var retries = 0
 
     fun preload(context: Context) {
         if (ad != null || loading) return
+        if (!Ads.sdkReady) { Ads.whenReady { preload(context) }; return }
         loading = true
         RewardedAd.load(context, AdUnits.rewarded, AdRequest.Builder().build(),
             object : RewardedAdLoadCallback() {
-                override fun onAdLoaded(loaded: RewardedAd) { ad = loaded; loading = false }
-                override fun onAdFailedToLoad(error: LoadAdError) { ad = null; loading = false }
+                override fun onAdLoaded(loaded: RewardedAd) {
+                    ad = loaded; loading = false; retries = 0
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    ad = null; loading = false
+                    if (retries < Ads.RETRY_DELAYS_MS.size) {
+                        val delay = Ads.RETRY_DELAYS_MS[retries++]
+                        Ads.mainHandler.postDelayed({ preload(context) }, delay)
+                    }
+                }
             })
     }
 

@@ -17,8 +17,8 @@ class DailyReminderWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, 
             val first = pending.first()
             val notif = NotificationCompat.Builder(applicationContext, "skillvexa_reminders")
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Skillvexa: course baaki hai")
-                .setContentText("${first.title} ${first.percent}% complete hai — aaj thoda aur seekho!")
+                .setContentTitle("Skillvexa: Keep learning")
+                .setContentText("${first.title} is ${first.percent}% complete. Continue learning today!")
                 .setAutoCancel(true).build()
             try { nm.notify(1001, notif) } catch (e: SecurityException) { }
         }
