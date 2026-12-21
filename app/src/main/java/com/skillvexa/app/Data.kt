@@ -156,6 +156,11 @@ object YouTubeApi {
             "Arabic" -> "Arabic full course"; "Spanish" -> "curso completo"; else -> "full course"
         }
         val q = URLEncoder.encode("$query $suffix playlist", "UTF-8")
+        // NOTE: videoEmbeddable=true is only valid with type=video in
+        // search.list (adding it to type=playlist returns HTTP 400), so
+        // playlist search cannot use it. Embed-restricted lessons are
+        // filtered in playlistLessons() via videos.list status.embeddable,
+        // and the player falls back in-app if one still slips through.
         var url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist" +
             "&maxResults=25&order=relevance&safeSearch=moderate" +
             "&relevanceLanguage=${langCode(lang)}&regionCode=${regionCode(lang)}&q=$q&key=$key"
@@ -202,8 +207,8 @@ object YouTubeApi {
         repeat(4) {
             val url = "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=$playlistId&key=$key" +
                 if (page.isNotEmpty()) "&pageToken=$page" else ""
-            val json = get(url) ?: return out
-            val items = json.optJSONArray("items") ?: return out
+            val json = get(url) ?: return filterEmbeddable(out, key)
+            val items = json.optJSONArray("items") ?: return filterEmbeddable(out, key)
             for (i in 0 until items.length()) {
                 val sn = items.optJSONObject(i)?.optJSONObject("snippet") ?: continue
                 val vid = sn.optJSONObject("resourceId")?.optString("videoId") ?: continue
@@ -211,8 +216,36 @@ object YouTubeApi {
                 val thumb = sn.optJSONObject("thumbnails")?.optJSONObject("medium")?.optString("url") ?: ""
                 out += Lesson(vid, sn.optString("title"), thumb)
             }
-            page = json.optString("nextPageToken"); if (page.isBlank()) return out
+            page = json.optString("nextPageToken"); if (page.isBlank()) return filterEmbeddable(out, key)
         }
-        return out
+        return filterEmbeddable(out, key)
+    }
+
+    /**
+     * Skip lessons whose owner disabled embedding (player Error
+     * 101/150/152) using videos.list part=status (50 IDs per call).
+     * If the check fails, keep all lessons - the player's in-app
+     * fallback still plays restricted videos. If every lesson is
+     * restricted, keep them too, for the same reason (never empty).
+     */
+    private fun filterEmbeddable(lessons: List<Lesson>, key: String): List<Lesson> {
+        if (lessons.isEmpty() || key.isBlank()) return lessons
+        val embeddable = mutableSetOf<String>()
+        var checked = false
+        for (chunk in lessons.chunked(50)) {
+            val ids = chunk.joinToString(",") { it.videoId }
+            val json = get("https://www.googleapis.com/youtube/v3/videos?part=status&id=$ids&key=$key")
+                ?: continue
+            val items = json.optJSONArray("items") ?: continue
+            checked = true
+            for (i in 0 until items.length()) {
+                val it = items.optJSONObject(i) ?: continue
+                if (it.optJSONObject("status")?.optBoolean("embeddable", true) == true)
+                    embeddable += it.optString("id")
+            }
+        }
+        if (!checked) return lessons
+        val filtered = lessons.filter { it.videoId in embeddable }
+        return if (filtered.isEmpty()) lessons else filtered
     }
 }

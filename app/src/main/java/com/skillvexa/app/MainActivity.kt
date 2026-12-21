@@ -732,6 +732,27 @@ private fun handlePlayerUrl(rawUrl: String): Boolean {
 }
 
 /**
+ * Fallback watch-page navigation (embed disabled, Error 101/150/152):
+ * the m.youtube.com watch page for THIS video loads inside the same
+ * WebView; intent/market/youtube-app schemes (e.g. "Open App") are
+ * intercepted and redirected back to the in-app watch page, and taps
+ * on other videos are blocked so the next video never plays.
+ */
+private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): Boolean {
+    val url = rawUrl.trim()
+    if (url.isBlank() || url == "about:blank") return false
+    if (url.startsWith("intent://") || url.startsWith("market://") ||
+        url.startsWith("vnd.youtube:") || url.startsWith("youtube:")) {
+        view.loadUrl("https://m.youtube.com/watch?v=$videoId")
+        return true
+    }
+    val watchId = Regex("[?&]v=([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
+    if ((url.contains("youtube.com/watch") || url.contains("youtu.be/")) &&
+        watchId != null && watchId != videoId) return true
+    return false
+}
+
+/**
  * Lesson screen (v1.7): NO inline player, NO thumbnail/black screen area;
  * banner under the Watch button and another after the buttons.
  * and NO m.youtube.com watch page. Shows only a big red Watch on YouTube
@@ -825,6 +846,7 @@ private fun handlePlayerUrl(rawUrl: String): Boolean {
     val activity = LocalContext.current as? Activity
     var playerState by remember(videoId) { mutableStateOf("loading") }
     var reloadNonce by remember { mutableStateOf(0) }
+    var fallback by remember(videoId) { mutableStateOf(false) }
     var closed by remember(videoId) { mutableStateOf(false) }
     fun closeOnce() { if (!closed) { closed = true; onClose() } }
     LaunchedEffect(Unit) { applyFullScreen(activity, true) }
@@ -848,15 +870,24 @@ private fun handlePlayerUrl(rawUrl: String): Boolean {
                 setBackgroundColor(android.graphics.Color.BLACK)
                 addJavascriptInterface(PlayerBridge(
                     onReady = { post { playerState = "ready" } },
-                    onError = { post { if (playerState != "ready") playerState = "error" } },
+                    onError = { code -> post {
+                        // 101/150/152 = owner disabled embedding:
+                        // fall back to the in-app watch page (same
+                        // WebView, stays inside Skillvexa).
+                        if (code in listOf("101", "150", "152")) {
+                            fallback = true; playerState = "fallback"
+                        } else if (playerState != "ready" && playerState != "fallback") playerState = "error"
+                    } },
                     onEnded = { post { closeOnce() } }
                 ), "Android")
                 webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                        handlePlayerUrl(request.url?.toString() ?: "")
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        val u = request.url?.toString() ?: ""
+                        return if (fallback) handleFallbackUrl(view, u, videoId) else handlePlayerUrl(u)
+                    }
                     @Deprecated("Deprecated in Java")
                     override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
-                        handlePlayerUrl(url)
+                        if (fallback) handleFallbackUrl(view, url, videoId) else handlePlayerUrl(url)
                     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                         if (request.isForMainFrame) playerState = "error"
                     }
@@ -886,12 +917,16 @@ private fun handlePlayerUrl(rawUrl: String): Boolean {
                 loadYouTubeEmbed(this, videoId)
             }
         }, update = { view ->
-            val key = "$videoId:$reloadNonce"
-            if (view.tag != key) { view.tag = key; loadYouTubeEmbed(view, videoId) }
+            val key = "$videoId:$reloadNonce" + if (fallback) ":fallback" else ""
+            if (view.tag != key) {
+                view.tag = key
+                if (fallback) view.loadUrl("https://m.youtube.com/watch?v=$videoId")
+                else loadYouTubeEmbed(view, videoId)
+            }
         }, onRelease = { view ->
             try { view.stopLoading(); view.loadUrl("about:blank"); view.destroy() } catch (e: Exception) { }
         }, modifier = Modifier.fillMaxSize())
-        if (playerState != "ready") {
+        if (playerState != "ready" && playerState != "fallback") {
             Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                 if (playerState == "loading") {
                     CircularProgressIndicator(color = Color.White)
@@ -901,7 +936,7 @@ private fun handlePlayerUrl(rawUrl: String): Boolean {
                     Text("Video could not load here. Tap Retry, or go Back and tap Watch on YouTube again.", color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { playerState = "loading"; reloadNonce++ }) { Text("Retry") }
+                        Button(onClick = { fallback = false; playerState = "loading"; reloadNonce++ }) { Text("Retry") }
                         OutlinedButton(onClick = { closeOnce() }) { Text("Back", color = Color.White) }
                     }
                 }
