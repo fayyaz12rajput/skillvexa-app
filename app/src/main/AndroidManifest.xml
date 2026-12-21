@@ -11,10 +11,27 @@
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${ADMOB_APP_ID}" />
         <activity android:name=".MainActivity" android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Deep links: skillvexa://home|courses|search|enrolled|ai|menu|settings|course|info|privacy|terms -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="skillvexa" />
+            </intent-filter>
+            <!-- Website links open the matching screen; unknown paths redirect Home. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https"
+                    android:host="fayyaz12rajput.github.io"
+                    android:pathPrefix="/skillvexa-app" />
             </intent-filter>
         </activity>
         <property android:name="android.adservices.AD_SERVICES_CONFIG"
