@@ -35,7 +35,6 @@ android {
         buildConfigField("String", "ADMOB_NATIVE_ID", "\"${project.findProperty("ADMOB_NATIVE_ID") ?: ""}\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"${project.findProperty("ADMOB_INTERSTITIAL_ID") ?: ""}\"")
         buildConfigField("String", "ADMOB_REWARDED_ID", "\"${project.findProperty("ADMOB_REWARDED_ID") ?: ""}\"")
-        buildConfigField("String", "ADMOB_APP_OPEN_ID", "\"${project.findProperty("ADMOB_APP_OPEN_ID") ?: ""}\"")
         // AdMob app id for manifest; blank -> Google TEST app id.
         manifestPlaceholders["ADMOB_APP_ID"] =
             (project.findProperty("ADMOB_APP_ID") as? String)?.takeIf { it.isNotBlank() }
