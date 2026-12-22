@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         // Crash-safe start: a failing subsystem never blocks the app.
         try { DailyReminderWorker.schedule(this) } catch (e: Exception) { }
         try { Analytics.init(this); Analytics.appOpen() } catch (e: Exception) { }
+        try { YouTubeApi.init(this) } catch (e: Exception) { }
         try { Ads.init(this) } catch (e: Exception) { }
         deepLink.value = intent?.data
         setContent { SkillvexaTheme { UpdateGate { App(deepLink.value) { deepLink.value = null } } } }
@@ -413,16 +414,23 @@ class MainActivity : ComponentActivity() {
                 courses = if (append) (courses + page.courses).distinctBy { it.playlistId } else page.courses
                 live = true; nextPage = page.nextPageToken; loadError = false
             } else if (!append) {
-                // Live search failed: fall back to the seed catalogue and
-                // offer Retry - never a blank home screen.
-                courses = seedFiltered(); live = false; nextPage = ""; loadError = true
-            } else loadError = true // Load More failed: keep courses, offer Retry
+                // Fall back to seed catalogue. Quota/key limits are NOT
+                // the user's internet: show seed silently, no scary card.
+                courses = seedFiltered(); live = false; nextPage = ""
+                loadError = YouTubeApi.lastError == YouTubeApi.ApiError.NETWORK
+            } else loadError = YouTubeApi.lastError == YouTubeApi.ApiError.NETWORK
             loading = false
         }
     }
-    // Live worldwide discovery on open / language / category / mini-category topic.
+    // Default Home shows the curated catalog instantly with NO API call
+    // (search.list = 100 quota units; auto-searching every open burned
+    // the daily quota and caused the "could not load" card). Live
+    // discovery runs on explicit search, or when a language/category/
+    // topic is chosen; results are cached in YouTubeApi per session.
     LaunchedEffect(lang, cat, presetNonce) {
-        loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" })
+        if (lang == "All" && cat == "All" && query.isBlank()) {
+            courses = seedFiltered(); live = false; loadError = false
+        } else loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" })
     }
 
     SkillvexaDrawer(store, nav) { openDrawer ->
@@ -491,15 +499,13 @@ class MainActivity : ComponentActivity() {
             }
             if (loadError && !loading) item {
                 NetworkErrorCard(
-                    "Courses could not load online. Showing the curated catalog instead. Check your internet connection."
+                    "No internet connection. Showing the curated catalog instead."
                 ) { loadLive(lastQuery.ifBlank { query.ifBlank { Seed.categoryQueries[cat] ?: "full course" } }) }
             }
-            item { BannerAd() }
             itemsIndexed(courses) { idx, c ->
                 Column {
                     CourseCard(c, enrollments[c.playlistId]) { onCourse(c) }
                     if ((idx + 1) % 6 == 0) SquareAd()
-                    if ((idx + 1) % 6 == 3) BannerAd()
                 }
             }
             if (live && nextPage.isNotBlank()) item {
@@ -625,9 +631,14 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.height(8.dp))
                 Text("Lessons (${lessons.size})", fontWeight = FontWeight.Bold, color = Navy)
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (!loading && lessons.isEmpty()) NetworkErrorCard(
-                    "Lessons could not be loaded. Please check your internet connection and tap Retry."
+                // Quota/key limits never show an error card: cache/seed
+                // serve silently. Only genuine network failure offers Retry.
+                if (!loading && lessons.isEmpty() && YouTubeApi.lastError == YouTubeApi.ApiError.NETWORK) NetworkErrorCard(
+                    "No internet connection. Lessons will load when you are back online."
                 ) { retryNonce++ }
+                else if (!loading && lessons.isEmpty()) Text(
+                    "Lessons are being prepared. Please open this course again in a little while.",
+                    color = Color.Gray)
             }
             items(lessons.withIndex().toList()) { (i, l) ->
                 val done = enrollment?.completed?.contains(l.videoId) == true

@@ -1,7 +1,10 @@
 package com.skillvexa.app
 
+import android.content.Context
+import android.content.SharedPreferences
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 
@@ -122,17 +125,89 @@ object Seed {
 
 object YouTubeApi {
     private val client = OkHttpClient()
+    // Quota-proof system: search.list costs 100 units (10,000/day default).
+    // Every search, resolution and lesson list is cached PERSISTENTLY for
+    // 7 days (SharedPreferences). Cache is served first; stale cache is
+    // served instantly and refreshed in background only if quota is OK.
+    // On quota error, no API call is made again until next Pacific
+    // midnight (Google quota reset) - cache/seed keep the app working
+    // forever with no error card. Seed courses with known playlist IDs
+    // need no search at all; their lessons come from cache after first load.
+    enum class ApiError { NONE, QUOTA, KEY, NETWORK, OTHER }
+    @Volatile var lastError: ApiError = ApiError.NONE; private set
+    private val searchCache = mutableMapOf<String, Page>()
+    private val resolveCache = mutableMapOf<String, Course>()
+    private val lessonsCache = mutableMapOf<String, List<Lesson>>()
+    private val refreshing = mutableSetOf<String>()
+    @Volatile private var prefs: SharedPreferences? = null
+    private const val TTL_MS = 7L * 24 * 60 * 60 * 1000
+    fun init(ctx: Context) {
+        if (prefs == null) prefs = ctx.applicationContext.getSharedPreferences("skillvexa_cache", Context.MODE_PRIVATE)
+    }
+    private fun quotaBlocked(): Boolean {
+        val until = prefs?.getLong("quota_until", 0L) ?: 0L
+        if (System.currentTimeMillis() < until) { lastError = ApiError.QUOTA; return true }
+        return false
+    }
+    private fun markQuota() {
+        // Block all API calls until next midnight Pacific (quota reset).
+        try {
+            val tz = java.util.TimeZone.getTimeZone("America/Los_Angeles")
+            val cal = java.util.Calendar.getInstance(tz)
+            cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 5)
+            cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
+            prefs?.edit()?.putLong("quota_until", cal.timeInMillis)?.apply()
+        } catch (e: Exception) {
+            prefs?.edit()?.putLong("quota_until", System.currentTimeMillis() + 6L*60*60*1000)?.apply()
+        }
+    }
+    // --- persistent cache helpers (JSON in SharedPreferences) ---
+    private fun cacheGet(key: String): Pair<String, Long>? {
+        val raw = prefs?.getString("c_$key", null) ?: return null
+        return try { val o = JSONObject(raw); o.optString("v") to o.optLong("t") } catch (e: Exception) { null }
+    }
+    private fun cachePut(key: String, value: String) {
+        try { prefs?.edit()?.putString("c_$key", JSONObject().put("v", value).put("t", System.currentTimeMillis()).toString())?.apply() } catch (e: Exception) {}
+    }
+    private fun fresh(t: Long) = System.currentTimeMillis() - t < TTL_MS
+    private fun bgRefresh(key: String, work: () -> Unit) {
+        synchronized(refreshing) { if (!refreshing.add(key)) return }
+        Thread { try { if (!quotaBlocked()) work() } catch (e: Exception) {}
+            finally { synchronized(refreshing) { refreshing.remove(key) } } }.start()
+    }
+    private fun courseJson(c: Course) = JSONObject().put("pid", c.playlistId).put("title", c.title)
+        .put("channel", c.channel).put("cat", c.category).put("thumb", c.thumbnail)
+        .put("desc", c.description).put("learn", JSONArray(c.learn)).put("lang", c.language)
+        .put("country", c.country).put("q", c.searchQuery)
+    private fun courseFrom(o: JSONObject): Course {
+        val learn = mutableListOf<String>(); val arr = o.optJSONArray("learn")
+        if (arr != null) for (i in 0 until arr.length()) learn += arr.optString(i)
+        return Course(o.optString("pid"), o.optString("title"), o.optString("channel"),
+            o.optString("cat"), o.optString("thumb"), o.optString("desc"), learn, 0,
+            o.optString("lang", "English"), o.optString("country"), o.optString("q"))
+    }
     val hasKey get() = BuildConfig.YOUTUBE_API_KEY.isNotBlank()
     /** GET with one automatic retry on connection / server failure. */
     private fun get(url: String): JSONObject? {
+        if (quotaBlocked()) return null // silent: cache/seed serve instead
         repeat(2) { attempt ->
             try {
                 client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                    if (r.isSuccessful) return JSONObject(r.body?.string() ?: "{}")
-                    if (r.code < 500) return null // client error: retry will not help
+                    if (r.isSuccessful) { lastError = ApiError.NONE; return JSONObject(r.body?.string() ?: "{}") }
+                    if (r.code < 500) {
+                        val body = r.body?.string() ?: ""
+                        lastError = when {
+                            body.contains("quotaExceeded") || body.contains("dailyLimitExceeded") -> ApiError.QUOTA
+                            body.contains("keyInvalid") || body.contains("apiKey") || r.code == 400 -> ApiError.KEY
+                            else -> ApiError.OTHER
+                        }
+                        if (lastError == ApiError.QUOTA) markQuota()
+                        return null // client error: retry will not help
+                    }
                 }
             } catch (e: Exception) {
-                if (attempt == 1) return null
+                if (attempt == 1) { lastError = ApiError.NETWORK; return null }
             }
         }
         return null
@@ -149,6 +224,25 @@ object YouTubeApi {
 
     /** Worldwide playlist discovery. language="All" searches English/global. */
     fun searchPlaylists(query: String, category: String, language: String = "All", pageToken: String = ""): Page {
+        val cacheKey = "s|$query|$category|$language|$pageToken"
+        searchCache[cacheKey]?.let { return it }
+        cacheGet(cacheKey)?.let { (raw, t) ->
+            try {
+                val o = JSONObject(raw); val arr = o.optJSONArray("courses") ?: JSONArray()
+                val list = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(::courseFrom) }
+                if (list.isNotEmpty()) {
+                    val page = Page(list, o.optString("next"))
+                    searchCache[cacheKey] = page
+                    if (!fresh(t)) bgRefresh(cacheKey) { fetchSearch(query, category, language, pageToken, cacheKey) }
+                    return page // serve cache first, always
+                }
+            } catch (e: Exception) {}
+        }
+        if (quotaBlocked()) return Page(emptyList(), "") // silent seed fallback
+        return fetchSearch(query, category, language, pageToken, cacheKey)
+    }
+
+    private fun fetchSearch(query: String, category: String, language: String, pageToken: String, cacheKey: String): Page {
         val key = BuildConfig.YOUTUBE_API_KEY; if (key.isBlank()) return Page(emptyList(), "")
         val lang = if (language == "All") "English" else language
         val suffix = when (lang) {
@@ -162,7 +256,7 @@ object YouTubeApi {
         // filtered in playlistLessons() via videos.list status.embeddable,
         // and the player falls back in-app if one still slips through.
         var url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist" +
-            "&maxResults=25&order=relevance&safeSearch=moderate" +
+            "&maxResults=15&order=relevance&fields=nextPageToken,items(id/playlistId,snippet(title,channelTitle,description,thumbnails))&safeSearch=moderate" +
             "&relevanceLanguage=${langCode(lang)}&regionCode=${regionCode(lang)}&q=$q&key=$key"
         if (pageToken.isNotBlank()) url += "&pageToken=$pageToken"
         val json = get(url) ?: return Page(emptyList(), "")
@@ -180,35 +274,72 @@ object YouTubeApi {
                 listOf("Complete playlist lessons in order", "Learn from ${sn.optString("channelTitle")}", "Practice with every video", "Final quiz at the end"),
                 0, lang, regionCode(lang), "")
         }
-        return Page(out, json.optString("nextPageToken"))
+        val page = Page(out, json.optString("nextPageToken"))
+        if (out.isNotEmpty()) {
+            searchCache[cacheKey] = page
+            cachePut(cacheKey, JSONObject().put("next", page.nextPageToken)
+                .put("courses", JSONArray(out.map { courseJson(it) })).toString())
+        }
+        return page
     }
 
     /** Resolve a search-resolved seed entry to its real playlist (first live result). */
     fun resolveCourse(course: Course): Course {
-        if (!course.isSearchResolved || !hasKey) return course
+        if (!course.isSearchResolved) return course
+        resolveCache[course.playlistId]?.let { return it }
+        cacheGet("r|${course.playlistId}")?.let { (raw, _) ->
+            try { val r = courseFrom(JSONObject(raw))
+                if (r.playlistId.isNotBlank() && !r.playlistId.startsWith("search:")) {
+                    resolveCache[course.playlistId] = r; return r // offline forever after first resolve
+                } } catch (e: Exception) {}
+        }
+        if (!hasKey || quotaBlocked()) return course
         // Fallback chain: exact query -> title + channel -> category query.
         // If every search fails, return the seed course so the screen
         // shows a clear message with Retry instead of a blank page.
+        // Max 2 searches (was 3); quota errors stop immediately.
         val found = searchPlaylists(course.searchQuery, course.category, course.language).courses.firstOrNull()
-            ?: searchPlaylists("${course.title} ${course.channel}", course.category, course.language).courses.firstOrNull()
-            ?: searchPlaylists(Seed.categoryQueries[course.category] ?: course.title, course.category, course.language).courses.firstOrNull()
+            ?: if (lastError == ApiError.QUOTA) null
+               else searchPlaylists("${course.title} ${course.channel}", course.category, course.language).courses.firstOrNull()
             ?: return course
-        return found.copy(
+        val resolved = found.copy(
             title = course.title, category = course.category, language = course.language,
             country = course.country, learn = course.learn,
             description = course.description + " Channel: " + found.channel
         )
+        resolveCache[course.playlistId] = resolved
+        cachePut("r|${course.playlistId}", courseJson(resolved).toString())
+        return resolved
     }
 
     fun playlistLessons(playlistId: String): List<Lesson> {
-        val key = BuildConfig.YOUTUBE_API_KEY; if (key.isBlank()) return emptyList()
         if (playlistId.startsWith("search:")) return emptyList()
+        lessonsCache[playlistId]?.let { return it }
+        cacheGet("l|$playlistId")?.let { (raw, t) ->
+            try {
+                val arr = JSONArray(raw)
+                val list = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let {
+                    Lesson(it.optString("id"), it.optString("title"), it.optString("thumb")) } }
+                    .filter { it.videoId.isNotBlank() }
+                if (list.isNotEmpty()) {
+                    lessonsCache[playlistId] = list
+                    if (!fresh(t)) bgRefresh("l|$playlistId") { fetchLessons(playlistId) }
+                    return list // cached lessons work fully offline
+                }
+            } catch (e: Exception) {}
+        }
+        if (quotaBlocked()) return emptyList()
+        return fetchLessons(playlistId)
+    }
+
+    private fun fetchLessons(playlistId: String): List<Lesson> {
+        val key = BuildConfig.YOUTUBE_API_KEY; if (key.isBlank()) return emptyList()
         val out = mutableListOf<Lesson>(); var page = ""
         repeat(4) {
-            val url = "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=$playlistId&key=$key" +
+            val url = "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&fields=nextPageToken,items(snippet(title,thumbnails,resourceId/videoId))&playlistId=$playlistId&key=$key" +
                 if (page.isNotEmpty()) "&pageToken=$page" else ""
-            val json = get(url) ?: return filterEmbeddable(out, key)
-            val items = json.optJSONArray("items") ?: return filterEmbeddable(out, key)
+            val json = get(url) ?: return finishLessons(playlistId, out, key)
+            val items = json.optJSONArray("items") ?: return finishLessons(playlistId, out, key)
             for (i in 0 until items.length()) {
                 val sn = items.optJSONObject(i)?.optJSONObject("snippet") ?: continue
                 val vid = sn.optJSONObject("resourceId")?.optString("videoId") ?: continue
@@ -216,9 +347,20 @@ object YouTubeApi {
                 val thumb = sn.optJSONObject("thumbnails")?.optJSONObject("medium")?.optString("url") ?: ""
                 out += Lesson(vid, sn.optString("title"), thumb)
             }
-            page = json.optString("nextPageToken"); if (page.isBlank()) return filterEmbeddable(out, key)
+            page = json.optString("nextPageToken"); if (page.isBlank()) return finishLessons(playlistId, out, key)
         }
-        return filterEmbeddable(out, key)
+        return finishLessons(playlistId, out, key)
+    }
+
+    private fun finishLessons(playlistId: String, out: List<Lesson>, key: String): List<Lesson> {
+        val result = filterEmbeddable(out, key)
+        if (result.isNotEmpty()) {
+            lessonsCache[playlistId] = result
+            cachePut("l|$playlistId", JSONArray(result.map {
+                JSONObject().put("id", it.videoId).put("title", it.title).put("thumb", it.thumbnail)
+            }).toString())
+        }
+        return result
     }
 
     /**
@@ -234,7 +376,7 @@ object YouTubeApi {
         var checked = false
         for (chunk in lessons.chunked(50)) {
             val ids = chunk.joinToString(",") { it.videoId }
-            val json = get("https://www.googleapis.com/youtube/v3/videos?part=status&id=$ids&key=$key")
+            val json = get("https://www.googleapis.com/youtube/v3/videos?part=status&fields=items(id,status/embeddable)&id=$ids&key=$key")
                 ?: continue
             val items = json.optJSONArray("items") ?: continue
             checked = true
