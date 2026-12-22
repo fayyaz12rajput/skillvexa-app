@@ -302,10 +302,10 @@ object YouTubeApi {
             ?: if (lastError == ApiError.QUOTA) null
                else searchPlaylists("${course.title} ${course.channel}", course.category, course.language).courses.firstOrNull()
             ?: return course
-        val resolved = found.copy(
+        val resolved = (found ?: return course).copy(
             title = course.title, category = course.category, language = course.language,
             country = course.country, learn = course.learn,
-            description = course.description + " Channel: " + found.channel
+            description = course.description + " Channel: " + (found ?: return course).channel
         )
         resolveCache[course.playlistId] = resolved
         cachePut("r|${course.playlistId}", courseJson(resolved).toString())
