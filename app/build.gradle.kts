@@ -17,8 +17,8 @@ android {
         applicationId = "com.skillvexa.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 17
-        versionName = "2.6"
+        versionCode = 18
+        versionName = "2.7"
         // YouTube Data API v3 key via -PYOUTUBE_API_KEY=... (CI secret). Empty = seed courses only.
         buildConfigField("String", "YOUTUBE_API_KEY", "\"${project.findProperty("YOUTUBE_API_KEY") ?: ""}\"")
         // Google Sign-In web client id via -PGOOGLE_WEB_CLIENT_ID=... (from Firebase console).
@@ -35,10 +35,11 @@ android {
         buildConfigField("String", "ADMOB_NATIVE_ID", "\"${project.findProperty("ADMOB_NATIVE_ID") ?: ""}\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"${project.findProperty("ADMOB_INTERSTITIAL_ID") ?: ""}\"")
         buildConfigField("String", "ADMOB_REWARDED_ID", "\"${project.findProperty("ADMOB_REWARDED_ID") ?: ""}\"")
+        buildConfigField("String", "ADMOB_APP_OPEN_ID", "\"${project.findProperty("ADMOB_APP_OPEN_ID") ?: ""}\"")
         // AdMob app id for manifest; blank -> Google TEST app id.
         manifestPlaceholders["ADMOB_APP_ID"] =
             (project.findProperty("ADMOB_APP_ID") as? String)?.takeIf { it.isNotBlank() }
-                ?: "ca-app-pub-3940256099942544~3347511713"
+                ?: "ca-app-pub-7211548122441212~3316887189"
     }
     val releaseStoreFile = (project.findProperty("RELEASE_STORE_FILE") as? String)
         ?: if (file("../release.keystore").exists()) "../release.keystore" else null
