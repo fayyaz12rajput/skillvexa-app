@@ -39,7 +39,6 @@ import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
-import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.nativead.MediaView
@@ -62,12 +61,10 @@ import kotlinx.coroutines.delay
  *  4. INTERSTITIAL (video complete -> ad -> next video; 10-15s typical)
  *  5. REWARDED     (course 100% complete -> ad -> final quiz; ~30s typical)
  *
- * Real unit IDs come from CI secrets / gradle properties via BuildConfig
- * (ADMOB_BANNER_ID, ADMOB_SQUARE_ID, ADMOB_NATIVE_ID,
- *  ADMOB_INTERSTITIAL_ID, ADMOB_REWARDED_ID; app id via ADMOB_APP_ID
- *  manifest placeholder). When a real ID is blank — and always in DEBUG
- * builds — Google's official TEST ad unit IDs are used, so no fake/real
- * ID is ever hardcoded and own ads are never clicked in testing.
+ * Actual public unit IDs are the production defaults in AdUnits below
+ * (CI secrets via BuildConfig are honoured only when they match).
+ * In DEBUG builds Google's official TEST ad unit IDs are used, so own
+ * ads are never clicked in testing. There is no App Open unit.
  * Ad length is decided by Google/the advertiser, not the app.
  */
 object AdUnits {
@@ -76,39 +73,31 @@ object AdUnits {
     private const val TEST_INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712"
     private const val TEST_REWARDED = "ca-app-pub-3940256099942544/5224354917"
     private const val TEST_NATIVE = "ca-app-pub-3940256099942544/2247696110"
-    private const val TEST_APP_OPEN = "ca-app-pub-3940256099942544/9257395921"
 
-    // Current AdMob units for Skillvexa (app ~3316887189), verified in
-    // AdMob console 2026-12-22. Public IDs. These are production
-    // defaults: CI secrets still hold the OLD unit IDs below, which do
-    // not exist in AdMob anymore, so old/blank secret values are
-    // replaced with the current units. A different non-blank secret
-    // (future unit change) still wins.
+    // Actual AdMob units for Skillvexa (app ~3316887189). Public IDs.
+    // Production defaults restored 2026-12-22: banner, square, native,
+    // interstitial and rewarded below are the real units. There is no
+    // App Open unit. A CI secret is used only when it matches the actual
+    // unit; blank or mismatched secret values fall back to the actual
+    // unit so ads never point at a non-existent unit.
     private const val PUB = "ca-app-pub-7211548122441212"
-    private const val CUR_BANNER = "$PUB/3189697292"
-    private const val CUR_INTERSTITIAL = "$PUB/2048429741"
-    private const val CUR_REWARDED = "$PUB/7903267428"
-    private const val CUR_APP_OPEN = "$PUB/6340827514"
-    private const val CUR_NATIVE = "$PUB/9479779135"
-    private val OLD_IDS = setOf(
-        "$PUB/8778289395", "$PUB/4909170452", "$PUB/5817084130",
-        "$PUB/4681939746", "$PUB/8429613069"
-    )
+    private const val ACTUAL_BANNER = "$PUB/8778289395"
+    private const val ACTUAL_SQUARE = "$PUB/4909170452"
+    private const val ACTUAL_NATIVE = "$PUB/5817084130"
+    private const val ACTUAL_INTERSTITIAL = "$PUB/4681939746"
+    private const val ACTUAL_REWARDED = "$PUB/8429613069"
 
-    private fun pick(real: String, current: String, test: String) = when {
+    private fun pick(real: String, actual: String, test: String) = when {
         BuildConfig.DEBUG -> test
-        real.isBlank() || real in OLD_IDS -> current
-        else -> real
+        real == actual -> real
+        else -> actual
     }
 
-    val banner get() = pick(BuildConfig.ADMOB_BANNER_ID, CUR_BANNER, TEST_BANNER)
-    // No separate square unit exists in AdMob; square (300x250) uses
-    // the banner unit.
-    val square get() = pick(BuildConfig.ADMOB_SQUARE_ID, CUR_BANNER, TEST_BANNER)
-    val native get() = pick(BuildConfig.ADMOB_NATIVE_ID, CUR_NATIVE, TEST_NATIVE)
-    val interstitial get() = pick(BuildConfig.ADMOB_INTERSTITIAL_ID, CUR_INTERSTITIAL, TEST_INTERSTITIAL)
-    val rewarded get() = pick(BuildConfig.ADMOB_REWARDED_ID, CUR_REWARDED, TEST_REWARDED)
-    val appOpen get() = pick(BuildConfig.ADMOB_APP_OPEN_ID, CUR_APP_OPEN, TEST_APP_OPEN)
+    val banner get() = pick(BuildConfig.ADMOB_BANNER_ID, ACTUAL_BANNER, TEST_BANNER)
+    val square get() = pick(BuildConfig.ADMOB_SQUARE_ID, ACTUAL_SQUARE, TEST_BANNER)
+    val native get() = pick(BuildConfig.ADMOB_NATIVE_ID, ACTUAL_NATIVE, TEST_NATIVE)
+    val interstitial get() = pick(BuildConfig.ADMOB_INTERSTITIAL_ID, ACTUAL_INTERSTITIAL, TEST_INTERSTITIAL)
+    val rewarded get() = pick(BuildConfig.ADMOB_REWARDED_ID, ACTUAL_REWARDED, TEST_REWARDED)
 }
 
 object Ads {
@@ -172,7 +161,6 @@ object Ads {
             cbs.forEach { it() }
             InterstitialAds.preload(context.applicationContext)
             RewardedAds.preload(context.applicationContext)
-            AppOpenAds.loadAndShowOnLaunch(context)
         }
     }
 }
@@ -451,35 +439,6 @@ object RewardedAds {
     }
 }
 
-
-/**
- * App Open ad: loads after SDK init and shows once on app launch
- * (cold start) if it fills quickly; never blocks the app if no fill.
- */
-object AppOpenAds {
-    private var shownThisLaunch = false
-    private var loading = false
-
-    fun loadAndShowOnLaunch(context: Context) {
-        if (shownThisLaunch || loading) return
-        val activity = context as? Activity ?: return
-        loading = true
-        AppOpenAd.load(context, AdUnits.appOpen, AdRequest.Builder().build(),
-            object : AppOpenAd.AppOpenAdLoadCallback() {
-                override fun onAdLoaded(ad: AppOpenAd) {
-                    loading = false
-                    if (shownThisLaunch || activity.isFinishing) return
-                    shownThisLaunch = true
-                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                        override fun onAdImpression() { Analytics.adEvent("app_open", "impression") }
-                        override fun onAdClicked() { Analytics.adEvent("app_open", "click") }
-                    }
-                    try { ad.show(activity) } catch (e: Exception) { }
-                }
-                override fun onAdFailedToLoad(error: LoadAdError) { loading = false }
-            })
-    }
-}
 
 /** Small label helper so ad areas are never confused with course content. */
 @Composable
