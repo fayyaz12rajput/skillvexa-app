@@ -82,6 +82,7 @@ sealed interface Screen {
     data class Player(val course: Course, val lessons: List<Lesson>, val index: Int) : Screen
     data class Quiz(val course: Course) : Screen
     data class AiChat(val courseTitle: String, val channel: String, val videoTitle: String) : Screen
+    data class YouTubeSearch(val query: String) : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -200,7 +201,7 @@ class MainActivity : ComponentActivity() {
             Screen.Home -> "home"; Screen.Enrolled -> "enrolled"; Screen.Settings -> "settings"
             Screen.Categories -> "categories"; Screen.Menu -> "menu"; is Screen.Info -> "info"
             is Screen.Detail -> "course_detail"; is Screen.Player -> "player"
-            is Screen.Quiz -> "quiz"; is Screen.AiChat -> "ai_tutor"
+            is Screen.Quiz -> "quiz"; is Screen.AiChat -> "ai_tutor"; is Screen.YouTubeSearch -> "youtube_search"
         })
     }
     // Android back button: step back inside the app; exit only from Home/Auth/Splash.
@@ -262,6 +263,7 @@ class MainActivity : ComponentActivity() {
             Screen.Home -> HomeScreen(store, enrollments, nav,
                 presetQuery = homeQuery, presetCat = homeCat, presetLang = homeLang, presetNonce = homeNonce,
                 onLangChange = { homeLang = it },
+                onYouTubeSearch = { screen = Screen.YouTubeSearch(it) },
                 onCourse = { detailFromEnrolled = false; screen = Screen.Detail(it) })
             Screen.Categories -> CategoriesScreen(store, nav, homeLang) { homeLang = it }
             Screen.Menu -> MenuScreen(store, nav)
@@ -298,6 +300,7 @@ class MainActivity : ComponentActivity() {
                     if (e != null) { m[s.course.playlistId] = e.copy(quizScore = score); saveEnroll(m) }
                 })
             is Screen.AiChat -> AiChatScreen(s.courseTitle, s.channel, s.videoTitle, nav = if (s.courseTitle.isBlank()) nav else null, onBack = { screen = Screen.Home })
+            is Screen.YouTubeSearch -> YouTubeSearchScreen(s.query, onBack = { screen = Screen.Home })
         }
     }
 }
@@ -384,7 +387,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun HomeScreen(store: Store, enrollments: Map<String, Enrollment>, nav: NavActions,
     presetQuery: String = "", presetCat: String = "All", presetLang: String = "All", presetNonce: Int = 0,
-    onLangChange: (String) -> Unit = {}, onCourse: (Course) -> Unit) {
+    onLangChange: (String) -> Unit = {}, onYouTubeSearch: (String) -> Unit = {}, onCourse: (Course) -> Unit) {
     var query by remember(presetNonce) { mutableStateOf(presetQuery) }
     var cat by remember(presetNonce) { mutableStateOf(presetCat) }
     var lang by remember(presetNonce, presetLang) { mutableStateOf(presetLang) }
@@ -394,6 +397,9 @@ class MainActivity : ComponentActivity() {
     var lastQuery by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf(false) }
+    // YouTube website search fallback: shown when an explicit search
+    // cannot be served by the API/cache (quota, key, or no results).
+    var youTubeFallbackQuery by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     fun seedFiltered(): List<Course> = Seed.courses.filter {
@@ -402,9 +408,13 @@ class MainActivity : ComponentActivity() {
         (query.isBlank() || query.split(" ").any { w -> w.length > 2 &&
             (it.title.contains(w, true) || it.channel.contains(w, true) || it.category.contains(w, true)) })
     }
-    fun loadLive(q: String, append: Boolean = false) {
+    fun loadLive(q: String, append: Boolean = false, explicitSearch: Boolean = false) {
         // No API key / offline: curated seed catalogue, filtered locally.
-        if (!YouTubeApi.hasKey) { courses = seedFiltered(); live = false; nextPage = ""; loadError = false; return }
+        if (!YouTubeApi.hasKey) {
+            courses = seedFiltered(); live = false; nextPage = ""; loadError = false
+            if (explicitSearch && q.isNotBlank()) youTubeFallbackQuery = q
+            return
+        }
         loading = true; lastQuery = q
         scope.launch {
             val page = withContext(Dispatchers.IO) {
@@ -413,7 +423,11 @@ class MainActivity : ComponentActivity() {
             if (page.courses.isNotEmpty()) {
                 courses = if (append) (courses + page.courses).distinctBy { it.playlistId } else page.courses
                 live = true; nextPage = page.nextPageToken; loadError = false
+                if (explicitSearch) youTubeFallbackQuery = ""
             } else if (!append) {
+                // API quota/cache miss on an explicit search: offer the
+                // unlimited YouTube website search inside the app.
+                if (explicitSearch && q.isNotBlank()) youTubeFallbackQuery = q
                 // Fall back to seed catalogue. Quota/key limits are NOT
                 // the user's internet: show seed silently, no scary card.
                 courses = seedFiltered(); live = false; nextPage = ""
@@ -430,7 +444,7 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(lang, cat, presetNonce) {
         if (lang == "All" && cat == "All" && query.isBlank()) {
             courses = seedFiltered(); live = false; loadError = false
-        } else loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" })
+        } else loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" }, explicitSearch = query.isNotBlank())
     }
 
     SkillvexaDrawer(store, nav) { openDrawer ->
@@ -456,7 +470,7 @@ class MainActivity : ComponentActivity() {
                     trailingIcon = {
                         IconButton(onClick = {
                             Analytics.courseSearch(query, lang, cat)
-                            loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" })
+                            loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" }, explicitSearch = query.isNotBlank())
                         }) { Icon(Icons.Default.ArrowForward, "Search", tint = Purple) }
                     },
                     singleLine = true,
@@ -464,7 +478,7 @@ class MainActivity : ComponentActivity() {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {
                         Analytics.courseSearch(query, lang, cat)
-                        loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" })
+                        loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" }, explicitSearch = query.isNotBlank())
                     }),
                     modifier = Modifier.fillMaxWidth().height(54.dp)
                 )
@@ -496,6 +510,18 @@ class MainActivity : ComponentActivity() {
                         YouTubeApi.hasKey -> "Curated catalog • ${courses.size} courses"
                         else -> "Showing ${Seed.courses.size} curated courses in English, Hindi, Urdu, Arabic, and Spanish."
                     }, color = Color.Gray, fontSize = 12.sp)
+                if (youTubeFallbackQuery.isNotBlank() && !loading) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { onYouTubeSearch(youTubeFallbackQuery) },
+                        Modifier.fillMaxWidth().height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF0000))) {
+                        Icon(Icons.Default.Search, null, tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Search on YouTube", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    Text("More results are available on YouTube, inside Skillvexa.",
+                        color = Color.Gray, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                }
             }
             if (loadError && !loading) item {
                 NetworkErrorCard(
@@ -515,12 +541,75 @@ class MainActivity : ComponentActivity() {
             }
             if (!loading && courses.isEmpty()) item {
                 NetworkErrorCard("No courses found in this section. Try another language or category, or tap Retry.") {
-                    loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" })
+                    loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" }, explicitSearch = query.isNotBlank())
                 }
             }
             item { BannerAd(); Spacer(Modifier.height(8.dp)) }
         }
     }
+    }
+}
+
+
+/**
+ * YouTube website search fallback (v2.6): when the API quota/cache
+ * cannot serve an explicit search, YouTube search results open in an
+ * in-app WebView. Intent/market/YouTube-app schemes are intercepted so
+ * the user never leaves Skillvexa; Back steps back in the WebView
+ * first, then returns to Home.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun YouTubeSearchScreen(query: String, onBack: () -> Unit) {
+    val searchUrl = remember(query) {
+        "https://m.youtube.com/results?search_query=" +
+            Uri.encode(query.trim() + " full course playlist")
+    }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    BackHandler {
+        val view = webView
+        if (view != null && view.canGoBack()) view.goBack() else onBack()
+    }
+    Scaffold(topBar = { TopAppBar(title = { Text("Search on YouTube", color = Navy, fontWeight = FontWeight.Bold) },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }) },
+        bottomBar = { BannerAd() }) { pad ->
+        AndroidView(factory = { ctx ->
+            WebView(ctx).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.loadWithOverviewMode = true
+                settings.useWideViewPort = true
+                settings.javaScriptCanOpenWindowsAutomatically = true
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                settings.cacheMode = WebSettings.LOAD_DEFAULT
+                try {
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                } catch (e: Exception) { }
+                webViewClient = object : WebViewClient() {
+                    private fun intercept(view: WebView, rawUrl: String): Boolean {
+                        val url = rawUrl.trim()
+                        if (url.startsWith("intent://") || url.startsWith("market://") ||
+                            url.startsWith("vnd.youtube:") || url.startsWith("youtube:")) {
+                            view.loadUrl(searchUrl) // stay inside Skillvexa
+                            return true
+                        }
+                        return false // https pages load inside the app
+                    }
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                        intercept(view, request.url?.toString() ?: "")
+                    @Deprecated("Deprecated in Java")
+                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+                        intercept(view, url)
+                }
+                webChromeClient = WebChromeClient()
+                webView = this
+                loadUrl(searchUrl)
+            }
+        }, onRelease = { view ->
+            try { view.stopLoading(); view.loadUrl("about:blank"); view.destroy() } catch (e: Exception) { }
+            if (webView === view) webView = null
+        }, modifier = Modifier.padding(pad).fillMaxSize())
     }
 }
 
