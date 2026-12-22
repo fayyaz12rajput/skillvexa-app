@@ -33,5 +33,5 @@ curl https://fayyaz12rajput.github.io/skillvexa-app/version.json
 
 ## Notes for agents
 - No live MCP server is offered: this site is static (GitHub Pages), so no MCP endpoint exists and none should be assumed.
-- App: com.skillvexa.app, Android, free with Google AdMob ads. Download: https://github.com/fayyaz12rajput/skillvexa-app/releases/latest
+- App: com.skillvexa.app, Android, free with Google AdMob ads. Download Skillvexa v2.3 (signed Android APK): https://github.com/fayyaz12rajput/skillvexa-app/releases/download/v2.3/Skillvexa-v2.3.apk
 - Author/owner: Muhammad Fayyaz (Mr Fayyaz), Pakistan. Contact: mfayyazrajput1@gmail.com
