@@ -507,6 +507,7 @@ class MainActivity : ComponentActivity() {
                         else -> "Showing ${Seed.courses.size} curated courses in English, Hindi, Urdu, Arabic, and Spanish."
                     }, color = Color.Gray, fontSize = 12.sp)
             }
+            item { BannerAd(); SquareAd() } // v2.8 middle banner + square, always present
             if (loadError && !loading) item {
                 NetworkErrorCard(
                     "No internet connection. Showing the curated catalog instead."
@@ -556,6 +557,8 @@ class MainActivity : ComponentActivity() {
     Scaffold(topBar = { TopAppBar(title = { Text("More Courses", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }) },
         bottomBar = { BannerAd() }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+        BannerAd(); SquareAd()
         AndroidView(factory = { ctx ->
             WebView(ctx).apply {
                 settings.javaScriptEnabled = true
@@ -593,7 +596,8 @@ class MainActivity : ComponentActivity() {
         }, onRelease = { view ->
             try { view.stopLoading(); view.loadUrl("about:blank"); view.destroy() } catch (e: Exception) { }
             if (webView === view) webView = null
-        }, modifier = Modifier.padding(pad).fillMaxSize())
+        }, modifier = Modifier.fillMaxWidth().weight(1f))
+        }
     }
 }
 
@@ -693,6 +697,7 @@ class MainActivity : ComponentActivity() {
             }
         }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { BannerAd() } // v2.8 top banner
             item {
                 CourseThumbnail(effective.thumbnail, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)))
                 Text(effective.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
@@ -713,6 +718,7 @@ class MainActivity : ComponentActivity() {
                     "Lessons are being prepared. Please open this course again in a little while.",
                     color = Color.Gray)
             }
+            item { SquareAd() } // v2.8 square in content
             items(lessons.withIndex().toList()) { (i, l) ->
                 val done = enrollment?.completed?.contains(l.videoId) == true
                 Column {
@@ -912,6 +918,7 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
                 }
                 Spacer(Modifier.height(10.dp))
                 BannerAd()
+                SquareAd()
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(onClick = onAi, Modifier.fillMaxWidth()) { Icon(Icons.Default.SmartToy, null); Spacer(Modifier.width(6.dp)); Text("Ask AI Tutor about this video") }
                 Spacer(Modifier.height(16.dp))
@@ -1041,7 +1048,7 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
     Scaffold(topBar = { TopAppBar(title = { Text("My Enrolled Courses", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } }) },
         bottomBar = { Column { BannerAd(); BottomNav("enrolled", nav) } }) { pad ->
-        if (enrollments.isEmpty()) Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { Text("You have not enrolled in any courses yet.") }
+        if (enrollments.isEmpty()) LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { item { BannerAd() }; item { Text("You have not enrolled in any courses yet.") }; item { BannerAd(); SquareAd() }; item { BannerAd() } }
         else LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BannerAd() }
             itemsIndexed(enrollments.values.toList()) { idx, e ->
@@ -1053,6 +1060,7 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
                     if ((idx + 1) % 4 == 0) SquareAd()
                 }
             }
+            item { BannerAd(); SquareAd() } // v2.8 guaranteed middle banner + square
             item { NativeAdBox(); BannerAd() }
         }
     }
@@ -1065,7 +1073,7 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
     LaunchedEffect(course.playlistId) { Analytics.quizStart(course, questions.size) }
     var answers by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var result by remember { mutableStateOf<Int?>(null) }
-    Scaffold(topBar = { TopAppBar(title = { Text("Final Quiz", color = Navy, fontWeight = FontWeight.Bold) },
+    Scaffold(bottomBar = { BannerAd() }, topBar = { TopAppBar(title = { Text("Final Quiz", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item { Text("${course.title} • ${questions.size} questions • Pass: above 80%", fontWeight = FontWeight.Bold, color = Navy); BannerAd() }
@@ -1084,6 +1092,7 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
                     }
                 }
             }
+            item { BannerAd(); SquareAd() } // v2.8 middle banner + square
             item {
                 if (result == null) Button(onClick = {
                     val correct = questions.countIndexed { i, q -> answers[i] == q.correct }
@@ -1147,6 +1156,7 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
                     }
                 }
             }
+            item { BannerAd(); SquareAd() } // v2.8 middle banner + square
             if (busy) item { Row { CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("AI Tutor is thinking…") } }
         }
     }

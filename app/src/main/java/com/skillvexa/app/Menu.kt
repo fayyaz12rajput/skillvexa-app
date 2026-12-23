@@ -244,6 +244,7 @@ fun CategoriesScreen(store: Store, nav: NavActions, lang: String, onLang: (Strin
             bottomBar = { Column { BannerAd(); BottomNav("categories", nav) } }
         ) { pad ->
             LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { BannerAd() } // v2.8 top banner
                 item {
                     Text("Language section", fontWeight = FontWeight.Bold, color = Navy)
                     Row(
@@ -296,6 +297,7 @@ fun CategoriesScreen(store: Store, nav: NavActions, lang: String, onLang: (Strin
                         }
                     }
                 }
+                item { BannerAd(); SquareAd() } // v2.8 middle banner + square
                 item { BannerAd(); Spacer(Modifier.height(16.dp)) }
             }
         }
@@ -339,6 +341,7 @@ fun MenuScreen(store: Store, nav: NavActions) {
                 item { MenuRow(Icons.Default.Quiz, "Quiz System") { nav.info("quiz_system") } }
                 item { MenuRow(Icons.AutoMirrored.Filled.Login, "Login / Signup System") { nav.info("login_system") } }
                 item { MenuRow(Icons.AutoMirrored.Filled.Help, "Help / FAQ") { nav.info("faq") } }
+                item { BannerAd(); SquareAd() } // v2.8 middle banner + square
                 item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
                 item { MenuRow(Icons.Default.Info, "About Us") { nav.info("about") } }
                 item { MenuRow(Icons.Default.PrivacyTip, "Privacy Policy") { nav.info("privacy") } }
@@ -410,12 +413,14 @@ fun InfoScreen(page: String, onBack: () -> Unit) {
         bottomBar = { BannerAd() }
     ) { pad ->
         LazyColumn(Modifier.padding(pad).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { BannerAd() } // v2.8 top banner
             item {
                 Image(painterResource(R.drawable.logo_icon), null, Modifier.size(72.dp))
                 Spacer(Modifier.height(8.dp))
                 Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
             }
             item { Text(body, color = Charcoal, lineHeight = 22.sp) }
+            item { BannerAd(); SquareAd() } // v2.8 middle banner + square
             if (page == "contact") item {
                 Button(onClick = { Fallback.openEmail(ctx, "mfayyazrajput1@gmail.com") },
                     Modifier.fillMaxWidth().height(50.dp)) { Text("Send Email") }
