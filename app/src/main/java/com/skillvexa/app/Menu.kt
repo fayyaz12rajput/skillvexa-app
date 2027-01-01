@@ -133,11 +133,11 @@ fun BottomNav(current: String, nav: NavActions) {
     NavigationBar(containerColor = Color.White) {
         val colors = NavigationBarItemDefaults.colors(selectedIconColor = Purple,
             indicatorColor = Color(0xFFEDE9FE), unselectedIconColor = Navy)
-        NavigationBarItem(current == "home", nav.home, icon = { Icon(Icons.Default.Home, "Home") }, label = { Text("X", fontSize = 11.sp) }, colors = colors)
-        NavigationBarItem(current == "categories", nav.categories, icon = { Icon(Icons.Default.Category, "Categories") }, label = { Text("X", fontSize = 11.sp) }, colors = colors)
-        NavigationBarItem(current == "enrolled", nav.enrolled, icon = { Icon(Icons.Default.School, "Courses") }, label = { Text("X", fontSize = 11.sp) }, colors = colors)
-        NavigationBarItem(current == "ai", nav.ai, icon = { Icon(Icons.Default.SmartToy, "AI Tutor") }, label = { Text("X", fontSize = 11.sp) }, colors = colors)
-        NavigationBarItem(current == "menu", nav.menu, icon = { Icon(Icons.Default.Menu, "More") }, label = { Text("X", fontSize = 11.sp) }, colors = colors)
+        NavigationBarItem(current == "home", nav.home, icon = { Icon(Icons.Default.Home, "Home") }, label = { Text("", fontSize = 1.sp) }, colors = colors, alwaysShowLabel = false)
+        NavigationBarItem(current == "categories", nav.categories, icon = { Icon(Icons.Default.Category, "Categories") }, label = { Text("", fontSize = 1.sp) }, colors = colors, alwaysShowLabel = false)
+        NavigationBarItem(current == "enrolled", nav.enrolled, icon = { Icon(Icons.Default.School, "Courses") }, label = { Text("", fontSize = 1.sp) }, colors = colors, alwaysShowLabel = false)
+        NavigationBarItem(current == "ai", nav.ai, icon = { Icon(Icons.Default.SmartToy, "AI Tutor") }, label = { Text("", fontSize = 1.sp) }, colors = colors, alwaysShowLabel = false)
+        NavigationBarItem(current == "menu", nav.menu, icon = { Icon(Icons.Default.Menu, "More") }, label = { Text("", fontSize = 1.sp) }, colors = colors, alwaysShowLabel = false)
     }
 }
 
