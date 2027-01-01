@@ -3,6 +3,7 @@ package com.skillvexa.app
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +18,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -124,13 +127,15 @@ class NavActions(
 
 @Composable
 fun BottomNav(current: String, nav: NavActions) {
-    // Icons only, no text labels (content descriptions keep it accessible).
+    // Labels under icons, promotional design (v2.9).
     NavigationBar(containerColor = Color.White) {
-        NavigationBarItem(current == "home", nav.home, icon = { Icon(Icons.Default.Home, "Home") }, alwaysShowLabel = false)
-        NavigationBarItem(current == "categories", nav.categories, icon = { Icon(Icons.Default.Category, "Categories") }, alwaysShowLabel = false)
-        NavigationBarItem(current == "enrolled", nav.enrolled, icon = { Icon(Icons.Default.School, "Enrolled") }, alwaysShowLabel = false)
-        NavigationBarItem(current == "ai", nav.ai, icon = { Icon(Icons.Default.SmartToy, "AI Tutor") }, alwaysShowLabel = false)
-        NavigationBarItem(current == "menu", nav.menu, icon = { Icon(Icons.Default.Menu, "Menu") }, alwaysShowLabel = false)
+        val colors = NavigationBarItemDefaults.colors(selectedIconColor = Purple, selectedTextColor = Purple,
+            indicatorColor = Color(0xFFEDE9FE), unselectedIconColor = Navy, unselectedTextColor = Navy)
+        NavigationBarItem(current == "home", nav.home, icon = { Icon(Icons.Default.Home, "Home") }, label = { Text("Home", fontSize = 11.sp) }, colors = colors)
+        NavigationBarItem(current == "categories", nav.categories, icon = { Icon(Icons.Default.Category, "Categories") }, label = { Text("Categories", fontSize = 11.sp) }, colors = colors)
+        NavigationBarItem(current == "enrolled", nav.enrolled, icon = { Icon(Icons.Default.School, "Courses") }, label = { Text("Courses", fontSize = 11.sp) }, colors = colors)
+        NavigationBarItem(current == "ai", nav.ai, icon = { Icon(Icons.Default.SmartToy, "AI Tutor") }, label = { Text("AI Tutor", fontSize = 11.sp) }, colors = colors)
+        NavigationBarItem(current == "menu", nav.menu, icon = { Icon(Icons.Default.Menu, "More") }, label = { Text("More", fontSize = 11.sp) }, colors = colors)
     }
 }
 
@@ -256,6 +261,8 @@ fun CategoriesScreen(store: Store, nav: NavActions, lang: String, onLang: (Strin
                                 label = { Text(if (l == "All") "🌍 All" else l) })
                         }
                     }
+                    Text("Choose Your Path - 12 categories, 100% free courses.",
+                        color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text("Choose a category, then a subcategory. Courses are shown in the selected language.",
                         color = Color.Gray, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
@@ -264,7 +271,7 @@ fun CategoriesScreen(store: Store, nav: NavActions, lang: String, onLang: (Strin
                 items(MenuData.groups) { group ->
                     Card(
                         Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC))
+                        colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column {
                             Row(
@@ -273,11 +280,13 @@ fun CategoriesScreen(store: Store, nav: NavActions, lang: String, onLang: (Strin
                                 }.padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(group.icon, null, tint = Purple)
+                                Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Purple), contentAlignment = Alignment.Center) {
+                                    Icon(group.icon, null, tint = Color.White)
+                                }
                                 Spacer(Modifier.width(12.dp))
                                 Text(group.name, fontWeight = FontWeight.Bold, color = Navy,
                                     modifier = Modifier.weight(1f))
-                                Text("${group.minis.size}", color = Color.Gray)
+                                Text("${group.minis.size} topics", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Icon(if (expanded == group.name) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
                             }
                             if (expanded == group.name) {
@@ -311,7 +320,7 @@ fun MenuScreen(store: Store, nav: NavActions) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("Menu", color = Navy, fontWeight = FontWeight.Bold) },
+                    title = { Text("More", color = Navy, fontWeight = FontWeight.Bold) },
                     navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } }
                 )
             },

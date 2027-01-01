@@ -70,7 +70,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-val Purple = Color(0xFF635BEB); val Navy = Color(0xFF172554); val Cyan = Color(0xFF06B6D4)
+val Purple = Color(0xFF635BEB); val Navy = Color(0xFF0A1B4D); val Cyan = Color(0xFF06B6D4)
+val Gold = Color(0xFFF5B921); val DeepNavy = Color(0xFF060F33); val LightBg = Color(0xFFF6F7FB)
 val Charcoal = Color(0xFF111827); val Success = Color(0xFF22C55E)
 
 sealed interface Screen {
@@ -108,7 +109,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun SkillvexaTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = lightColorScheme(primary = Purple, secondary = Cyan, background = Color.White, surface = Color.White, onBackground = Charcoal, onSurface = Charcoal), content = content)
+    MaterialTheme(colorScheme = lightColorScheme(primary = Purple, secondary = Cyan, background = LightBg, surface = Color.White, onBackground = Charcoal, onSurface = Charcoal), content = content)
 }
 
 @Composable fun App(deepLinkUri: Uri? = null, onDeepLinkHandled: () -> Unit = {}) {
@@ -245,7 +246,7 @@ class MainActivity : ComponentActivity() {
             }
         )
     } else Modifier
-    Surface(Modifier.fillMaxSize().then(swipeModifier), color = Color.White) {
+    Surface(Modifier.fillMaxSize().then(swipeModifier), color = LightBg) {
         when (val s = screen) {
             Screen.Splash -> Splash()
             Screen.Auth -> AuthScreen(store,
@@ -306,10 +307,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun Splash() {
-    Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(DeepNavy, Navy, Purple))).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Image(painterResource(R.drawable.logo_full), null, Modifier.size(260.dp), contentScale = ContentScale.Fit)
         Spacer(Modifier.height(16.dp))
-        Text("Learn Skills. Build Your Future.", color = Navy, fontWeight = FontWeight.SemiBold)
+        Text("Learn Anything, 100% Free", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        Text("LEARN  •  GROW  •  SUCCEED", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
     }
 }
 
@@ -461,7 +463,7 @@ class MainActivity : ComponentActivity() {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search courses (e.g. Python, Photoshop)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("Search courses, skills...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Default.Search, "Search", tint = Purple) },
                     trailingIcon = {
                         IconButton(onClick = {
@@ -479,24 +481,47 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxWidth().height(54.dp)
                 )
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(Brush.horizontalGradient(listOf(Purple, Color(0xFF4338CA), Cyan))).padding(16.dp)) {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(Brush.horizontalGradient(listOf(DeepNavy, Purple, Color(0xFF8B5CF6)))).padding(20.dp)) {
                     Column {
-                        Text("Welcome, ${store.fullName.ifBlank { "Learner" }}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                        Text("Learn Skills. Build Your Future.", color = Color.White)
-                        Text("${enrollments.size} enrolled course(s) • Courses from around the world", color = Color.White)
+                        Text("Learn New Skills Today", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+                        Text("Start learning for free, ${store.fullName.ifBlank { "Learner" }}", color = Color(0xFFE0E7FF))
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = nav.categories, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
+                            shape = RoundedCornerShape(20.dp)) { Text("Explore Courses  ›", fontWeight = FontWeight.Bold) }
                     }
                 }
-                Text("Language section", fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.padding(top = 10.dp))
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatBadge(Icons.Default.Category, "12", "Categories", Purple, Modifier.weight(1f))
+                    StatBadge(Icons.Default.Language, "10", "Languages", Color(0xFF2563EB), Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatBadge(Icons.Default.PlayCircle, "10,000+", "Courses", Color(0xFFDB2777), Modifier.weight(1f))
+                    StatBadge(Icons.Default.Favorite, "100%", "Free Forever", Success, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FeatureCard(Icons.Default.SmartToy, "AI Tutor", "Get instant help & answers 24/7", Modifier.weight(1f)) { nav.ai() }
+                    FeatureCard(Icons.Default.Quiz, "Quiz System", "Test your knowledge & track progress", Modifier.weight(1f)) { nav.info("quiz_system") }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text("Language Section", fontWeight = FontWeight.Bold, color = Navy, fontSize = 18.sp)
+                    Text("See All", color = Purple, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Seed.languages.forEach { l ->
                         FilterChip(lang == l, { lang = l; onLangChange(l); Analytics.languageSection(l) }, label = { Text(if (l == "All") "🌍 All Languages" else l) })
                     }
                 }
-                Text("Category", fontWeight = FontWeight.Bold, color = Navy)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text("Category", fontWeight = FontWeight.Bold, color = Navy, fontSize = 18.sp)
+                    Text("See All", color = Purple, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { nav.categories() })
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Seed.categories.forEach { c ->
-                        FilterChip(cat == c, { cat = c; Analytics.categorySelect(c) }, label = { Text(c) })
+                        FilterChip(cat == c, { cat = c; Analytics.categorySelect(c) }, label = { Text(c) }, leadingIcon = { Icon(categoryIcon(c), null, Modifier.size(16.dp)) })
                     }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -535,6 +560,50 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
+
+@Composable fun StatBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String, tint: Color, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(tint), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+            Column { Text(value, fontWeight = FontWeight.Bold, color = Navy, fontSize = 17.sp)
+                Text(label, color = Color.Gray, fontSize = 11.sp) }
+        }
+    }
+}
+
+@Composable fun FeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(modifier.clickable { onClick() }, shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = DeepNavy), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Purple), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color.White)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(sub, color = Color(0xFFC7D2FE), fontSize = 12.sp)
+        }
+    }
+}
+
+fun categoryIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector = when {
+    name.contains("Program", true) || name.contains("Web", true) -> Icons.Default.Code
+    name.contains("Graphic", true) || name.contains("Design", true) -> Icons.Default.Palette
+    name.contains("Video", true) -> Icons.Default.Movie
+    name.contains("Business", true) || name.contains("Marketing", true) -> Icons.Default.TrendingUp
+    name.contains("English", true) || name.contains("Language", true) -> Icons.Default.RecordVoiceOver
+    name.contains("Data", true) || name.contains("AI", true) -> Icons.Default.Psychology
+    name.contains("Photo", true) -> Icons.Default.PhotoCamera
+    name.contains("Music", true) -> Icons.Default.MusicNote
+    name.contains("Freelanc", true) -> Icons.Default.Work
+    name.contains("Office", true) -> Icons.Default.TableChart
+    name.contains("School", true) -> Icons.Default.School
+    else -> Icons.Default.Category
+}
 
 /**
  * More Courses (v2.7): when the API quota/cache cannot serve an
@@ -616,7 +685,7 @@ class MainActivity : ComponentActivity() {
 @Composable fun CourseCard(c: Course, e: Enrollment?, onClick: () -> Unit) {
     fun open() { Analytics.courseView(c); onClick() }
     Card(Modifier.fillMaxWidth().clickable { open() }, shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC))) {
+        colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
         Column {
             // Course banner/thumbnail on TOP, full width (v1.6),
             // with placeholder fallback if the image cannot load.
@@ -678,7 +747,7 @@ class MainActivity : ComponentActivity() {
             Column {
             BannerAd()
             Column(Modifier.padding(16.dp)) {
-                if (enrollment == null) Button(onClick = { onEnroll(effective, lessons.size) }, Modifier.fillMaxWidth().height(54.dp)) { Text("Enroll Now") }
+                if (enrollment == null) Button(onClick = { onEnroll(effective, lessons.size) }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple)) { Text("Enroll Now - Free", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
                 else {
                     Text("${enrollment.percent}% complete • ${100 - enrollment.percent}% remaining", color = Success, fontWeight = FontWeight.Bold)
                     LinearProgressIndicator(progress = { enrollment.percent / 100f }, modifier = Modifier.fillMaxWidth(), color = Success)
@@ -707,7 +776,13 @@ class MainActivity : ComponentActivity() {
                 Text("What you will learn in this course:", fontWeight = FontWeight.Bold, color = Navy)
                 effective.learn.forEach { Row { Icon(Icons.Default.CheckCircle, null, tint = Success, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(it) } }
                 Spacer(Modifier.height(8.dp))
-                Text("Lessons (${lessons.size})", fontWeight = FontWeight.Bold, color = Navy)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Badge(containerColor = Success) { Text("100% Free", color = Color.White) }
+                    if (effective.language.isNotBlank()) Badge(containerColor = Purple) { Text(effective.language, color = Color.White) }
+                    if (effective.category.isNotBlank()) Badge(containerColor = Gold) { Text(effective.category, color = Navy) }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Course Chapters (${lessons.size} lessons)", fontWeight = FontWeight.Bold, color = Navy, fontSize = 18.sp)
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 // Quota/key limits never show an error card: cache/seed
                 // serve silently. Only genuine network failure offers Retry.
@@ -920,6 +995,27 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
                 BannerAd()
                 SquareAd()
                 Spacer(Modifier.height(10.dp))
+                Text("Course Chapters", fontWeight = FontWeight.Bold, color = Navy, fontSize = 18.sp)
+                Spacer(Modifier.height(8.dp))
+                lessons.forEachIndexed { i, l ->
+                    Card(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { onIndex(i) }, shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = if (i == index) Color(0xFFEDE9FE) else Color.White)) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (enrollment?.completed?.contains(l.videoId) == true) Icons.Default.CheckCircle else Icons.Default.PlayCircle, null,
+                                tint = if (enrollment?.completed?.contains(l.videoId) == true) Success else Purple)
+                            Spacer(Modifier.width(8.dp)); Text("${i + 1}. ${l.title}", maxLines = 2, fontWeight = if (i == index) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = DeepNavy)) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Quiz, null, tint = Gold); Spacer(Modifier.width(10.dp))
+                        Column { Text("Final Quiz", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Complete all lessons, then take the quiz to check your ability.", color = Color(0xFFC7D2FE), fontSize = 12.sp) }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 OutlinedButton(onClick = onAi, Modifier.fillMaxWidth()) { Icon(Icons.Default.SmartToy, null); Spacer(Modifier.width(6.dp)); Text("Ask AI Tutor about this video") }
                 Spacer(Modifier.height(16.dp))
             }
@@ -1120,13 +1216,13 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
             else "Hello! Ask me anything about '${courseTitle}'${if (videoTitle.isNotBlank()) " / '$videoTitle'" else ""}, and I will explain it step by step.")))
     }
     val scope = rememberCoroutineScope()
-    Scaffold(topBar = { TopAppBar(title = { Text("AI Tutor", color = Navy, fontWeight = FontWeight.Bold) },
+    Scaffold(topBar = { TopAppBar(title = { Column { Text("AI Tutor", color = Navy, fontWeight = FontWeight.Bold); Text("● Online - answers 24/7", color = Success, fontSize = 11.sp) } },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) },
         bottomBar = {
             Column {
             BannerAd()
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, placeholder = { Text("Type your question…") }, singleLine = true, modifier = Modifier.weight(1f), enabled = !busy)
+                OutlinedTextField(input, { input = it }, placeholder = { Text("Ask anything...") }, singleLine = true, modifier = Modifier.weight(1f), enabled = !busy)
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = {
                     val q = input.trim(); if (q.isBlank()) return@Button
@@ -1142,6 +1238,13 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
         }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { BannerAd() }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Explain this lesson", "Give me practice questions", "Summarize this course", "How do I start?").forEach { s ->
+                        AssistChip(onClick = { input = s }, label = { Text(s) })
+                    }
+                }
+            }
             if (!AiTutor.configured) item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7ED))) {
                     Text("AI Tutor is not available right now. Please try again later.",
@@ -1151,7 +1254,7 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
             items(messages) { m ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
                     Box(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp))
-                        .background(if (m.fromUser) Purple else Color(0xFFF1F5F9)).padding(12.dp)) {
+                        .background(if (m.fromUser) Purple else Color.White).padding(12.dp)) {
                         Text(m.text, color = if (m.fromUser) Color.White else Charcoal)
                     }
                 }
@@ -1220,10 +1323,25 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Settings", color = Navy, fontWeight = FontWeight.Bold) },
+    Scaffold(topBar = { TopAppBar(title = { Text("Account & Privacy", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) }) { pad ->
         Column(Modifier.padding(pad).padding(20.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = DeepNavy)) {
+                Column(Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.AccountCircle, null, tint = Gold, modifier = Modifier.size(44.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column { Text(store.fullName.ifBlank { "Learner" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text(if (store.guest) "Guest mode" else store.email, color = Color(0xFFC7D2FE), fontSize = 13.sp) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Shield, null, tint = Success); Spacer(Modifier.width(8.dp))
+                        Text("Your Account, Your Privacy - safe and secure learning.", color = Color.White, fontSize = 13.sp)
+                    }
+                }
+            }
             Text("Profile", fontWeight = FontWeight.Bold, color = Navy, fontSize = 18.sp)
             Text(if (store.guest) "Guest mode" else "${store.fullName} • ${store.email}")
             HorizontalDivider()
