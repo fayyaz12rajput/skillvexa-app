@@ -372,7 +372,10 @@ class MainActivity : ComponentActivity() {
             // Web client ID: CI secret if set, else the one Firebase generated
             // into resources from google-services.json (default_web_client_id).
             val webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.ifBlank {
-                try { ctx.getString(R.string.default_web_client_id) } catch (e: Exception) { "" }
+                try {
+                    val resId = ctx.resources.getIdentifier("default_web_client_id", "string", ctx.packageName)
+                    if (resId != 0) ctx.getString(resId) else ""
+                } catch (e: Exception) { "" }
             }
             if (webClientId.isBlank()) { msg = "Google sign-in is not available yet. Please sign in with your Gmail address."; return@OutlinedButton }
             busy = true; msg = ""
