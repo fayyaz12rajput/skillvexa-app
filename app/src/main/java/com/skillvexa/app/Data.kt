@@ -33,7 +33,7 @@ data class Enrollment(
 }
 
 object Seed {
-    val languages = listOf("All", "English", "Hindi", "Urdu", "Arabic", "Spanish")
+    val languages = listOf("All", "English", "Hindi", "Urdu", "Arabic", "Spanish", "French", "German", "Portuguese", "Bengali", "Indonesian")
     val categories = listOf(
         "All", "Programming", "Graphic Designing", "Video Editing", "Web/App Dev",
         "Freelancing", "Business/Marketing", "English Speaking", "Data/AI",
@@ -120,6 +120,46 @@ object Seed {
         searchCourse("search:arabic-web-development-arabic", "Web Development Arabic", "Elzero Web School", "Web/App Dev", "Arabic", "Egypt", "Elzero web development Arabic playlist"),
         searchCourse("search:spanish-graphic-design-spanish", "Graphic Design Spanish", "Diseño Gráfico", "Graphic Designing", "Spanish", "Spain", "curso diseño gráfico completo playlist español"),
         searchCourse("search:spanish-python-course-spanish", "Python Course Spanish", "HolaMundo", "Programming", "Spanish", "Chile", "HolaMundo curso Python completo playlist"),
+
+        // ---- v3.0: 10 languages total. More Arabic/Spanish + 5 new worldwide languages ----
+        searchCourse("search:arabic-graphic-design-arabic", "Graphic Design Arabic", "Graphic Design Arabic", "Graphic Designing", "Arabic", "Egypt", "تعلم التصميم الجرافيكي دورة كاملة playlist"),
+        searchCourse("search:arabic-video-editing-arabic", "Video Editing Arabic", "Video Editing Arabic", "Video Editing", "Arabic", "Saudi Arabia", "تعلم المونتاج دورة كاملة playlist"),
+        searchCourse("search:arabic-digital-marketing-arabic", "Digital Marketing Arabic", "Digital Marketing Arabic", "Business/Marketing", "Arabic", "UAE", "التسويق الرقمي دورة كاملة playlist"),
+        searchCourse("search:arabic-excel-arabic", "Excel Course Arabic", "Excel Arabic", "Office/Excel", "Arabic", "Egypt", "تعلم الاكسل دورة كاملة playlist"),
+        searchCourse("search:spanish-web-development-spanish", "Web Development Spanish", "HolaMundo", "Web/App Dev", "Spanish", "Chile", "curso desarrollo web completo playlist español"),
+        searchCourse("search:spanish-video-editing-spanish", "Video Editing Spanish", "Video Editing Spanish", "Video Editing", "Spanish", "Spain", "curso edición de video completo playlist"),
+        searchCourse("search:spanish-digital-marketing-spanish", "Digital Marketing Spanish", "Digital Marketing Spanish", "Business/Marketing", "Spanish", "Mexico", "curso marketing digital completo playlist"),
+        searchCourse("search:spanish-excel-spanish", "Excel Course Spanish", "Excel Spanish", "Office/Excel", "Spanish", "Spain", "curso Excel completo playlist español"),
+        searchCourse("search:french-python-french", "Python Course French", "Python French", "Programming", "French", "France", "cours Python complet playlist français"),
+        searchCourse("search:french-web-development-french", "Web Development French", "Web French", "Web/App Dev", "French", "France", "cours développement web complet playlist"),
+        searchCourse("search:french-graphic-design-french", "Graphic Design French", "Design French", "Graphic Designing", "French", "France", "cours design graphique complet playlist"),
+        searchCourse("search:french-video-editing-french", "Video Editing French", "Editing French", "Video Editing", "French", "France", "cours montage vidéo complet playlist"),
+        searchCourse("search:french-digital-marketing-french", "Digital Marketing French", "Marketing French", "Business/Marketing", "French", "France", "cours marketing digital complet playlist"),
+        searchCourse("search:french-excel-french", "Excel Course French", "Excel French", "Office/Excel", "French", "France", "cours Excel complet playlist français"),
+        searchCourse("search:german-python-german", "Python Course German", "Python German", "Programming", "German", "Germany", "Python Kurs komplett playlist deutsch"),
+        searchCourse("search:german-web-development-german", "Web Development German", "Web German", "Web/App Dev", "German", "Germany", "Webentwicklung Kurs komplett playlist"),
+        searchCourse("search:german-graphic-design-german", "Graphic Design German", "Design German", "Graphic Designing", "German", "Germany", "Grafikdesign Kurs komplett playlist"),
+        searchCourse("search:german-video-editing-german", "Video Editing German", "Editing German", "Video Editing", "German", "Germany", "Videoschnitt Kurs komplett playlist"),
+        searchCourse("search:german-digital-marketing-german", "Digital Marketing German", "Marketing German", "Business/Marketing", "German", "Germany", "Online Marketing Kurs komplett playlist"),
+        searchCourse("search:german-excel-german", "Excel Course German", "Excel German", "Office/Excel", "German", "Germany", "Excel Kurs komplett playlist deutsch"),
+        searchCourse("search:portuguese-python-portuguese", "Python Course Portuguese", "Python Portuguese", "Programming", "Portuguese", "Brazil", "curso Python completo playlist português"),
+        searchCourse("search:portuguese-web-development-portuguese", "Web Development Portuguese", "Web Portuguese", "Web/App Dev", "Portuguese", "Brazil", "curso desenvolvimento web completo playlist"),
+        searchCourse("search:portuguese-graphic-design-portuguese", "Graphic Design Portuguese", "Design Portuguese", "Graphic Designing", "Portuguese", "Brazil", "curso design gráfico completo playlist"),
+        searchCourse("search:portuguese-video-editing-portuguese", "Video Editing Portuguese", "Editing Portuguese", "Video Editing", "Portuguese", "Brazil", "curso edição de vídeo completo playlist"),
+        searchCourse("search:portuguese-digital-marketing-portuguese", "Digital Marketing Portuguese", "Marketing Portuguese", "Business/Marketing", "Portuguese", "Brazil", "curso marketing digital completo playlist"),
+        searchCourse("search:portuguese-excel-portuguese", "Excel Course Portuguese", "Excel Portuguese", "Office/Excel", "Portuguese", "Brazil", "curso Excel completo playlist português"),
+        searchCourse("search:bengali-python-bengali", "Python Course Bengali", "Python Bengali", "Programming", "Bengali", "Bangladesh", "Python full course Bangla playlist"),
+        searchCourse("search:bengali-web-development-bengali", "Web Development Bengali", "Web Bengali", "Web/App Dev", "Bengali", "Bangladesh", "web development full course Bangla playlist"),
+        searchCourse("search:bengali-graphic-design-bengali", "Graphic Design Bengali", "Design Bengali", "Graphic Designing", "Bengali", "Bangladesh", "graphic design full course Bangla playlist"),
+        searchCourse("search:bengali-video-editing-bengali", "Video Editing Bengali", "Editing Bengali", "Video Editing", "Bengali", "Bangladesh", "video editing full course Bangla playlist"),
+        searchCourse("search:bengali-freelancing-bengali", "Freelancing Bengali", "Freelancing Bengali", "Freelancing", "Bengali", "Bangladesh", "freelancing full course Bangla playlist"),
+        searchCourse("search:bengali-excel-bengali", "Excel Course Bengali", "Excel Bengali", "Office/Excel", "Bengali", "Bangladesh", "Excel full course Bangla playlist"),
+        searchCourse("search:indonesian-python-indonesian", "Python Course Indonesian", "Python Indonesian", "Programming", "Indonesian", "Indonesia", "tutorial Python lengkap playlist bahasa Indonesia"),
+        searchCourse("search:indonesian-web-development-indonesian", "Web Development Indonesian", "Web Indonesian", "Web/App Dev", "Indonesian", "Indonesia", "tutorial web development lengkap playlist"),
+        searchCourse("search:indonesian-graphic-design-indonesian", "Graphic Design Indonesian", "Design Indonesian", "Graphic Designing", "Indonesian", "Indonesia", "tutorial desain grafis lengkap playlist"),
+        searchCourse("search:indonesian-video-editing-indonesian", "Video Editing Indonesian", "Editing Indonesian", "Video Editing", "Indonesian", "Indonesia", "tutorial editing video lengkap playlist"),
+        searchCourse("search:indonesian-digital-marketing-indonesian", "Digital Marketing Indonesian", "Marketing Indonesian", "Business/Marketing", "Indonesian", "Indonesia", "tutorial digital marketing lengkap playlist"),
+        searchCourse("search:indonesian-excel-indonesian", "Excel Course Indonesian", "Excel Indonesian", "Office/Excel", "Indonesian", "Indonesia", "tutorial Excel lengkap playlist bahasa Indonesia"),
     )
 }
 
@@ -214,10 +254,14 @@ object YouTubeApi {
     }
 
     private fun langCode(language: String) = when (language) {
-        "Hindi" -> "hi"; "Urdu" -> "ur"; "Arabic" -> "ar"; "Spanish" -> "es"; else -> "en"
+        "Hindi" -> "hi"; "Urdu" -> "ur"; "Arabic" -> "ar"; "Spanish" -> "es"
+        "French" -> "fr"; "German" -> "de"; "Portuguese" -> "pt"
+        "Bengali" -> "bn"; "Indonesian" -> "id"; else -> "en"
     }
     private fun regionCode(language: String) = when (language) {
-        "Hindi" -> "IN"; "Urdu" -> "PK"; "Arabic" -> "SA"; "Spanish" -> "ES"; else -> "US"
+        "Hindi" -> "IN"; "Urdu" -> "PK"; "Arabic" -> "SA"; "Spanish" -> "ES"
+        "French" -> "FR"; "German" -> "DE"; "Portuguese" -> "BR"
+        "Bengali" -> "BD"; "Indonesian" -> "ID"; else -> "US"
     }
 
     data class Page(val courses: List<Course>, val nextPageToken: String)
@@ -247,7 +291,10 @@ object YouTubeApi {
         val lang = if (language == "All") "English" else language
         val suffix = when (lang) {
             "Hindi" -> "Hindi full course"; "Urdu" -> "Urdu full course"
-            "Arabic" -> "Arabic full course"; "Spanish" -> "curso completo"; else -> "full course"
+            "Arabic" -> "دورة كاملة"; "Spanish" -> "curso completo"
+            "French" -> "cours complet"; "German" -> "Kurs komplett"
+            "Portuguese" -> "curso completo"; "Bengali" -> "Bangla full course"
+            "Indonesian" -> "tutorial lengkap"; else -> "full course"
         }
         val q = URLEncoder.encode("$query $suffix playlist", "UTF-8")
         // NOTE: videoEmbeddable=true is only valid with type=video in
@@ -302,10 +349,10 @@ object YouTubeApi {
             ?: if (lastError == ApiError.QUOTA) null
                else searchPlaylists("${course.title} ${course.channel}", course.category, course.language).courses.firstOrNull()
             ?: return course
-        val resolved = (found ?: return course).copy(
+        val resolved = found.copy(
             title = course.title, category = course.category, language = course.language,
             country = course.country, learn = course.learn,
-            description = course.description + " Channel: " + (found ?: return course).channel
+            description = course.description + " Channel: " + found.channel
         )
         resolveCache[course.playlistId] = resolved
         cachePut("r|${course.playlistId}", courseJson(resolved).toString())

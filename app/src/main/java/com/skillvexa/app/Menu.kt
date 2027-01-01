@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -54,7 +56,7 @@ object MenuData {
     // Info page key -> (title, body). All UI text is in US English.
     val pages: Map<String, Pair<String, String>> = mapOf(
         "about" to ("About Us" to
-            "Skillvexa is a learning app where you can build skills from YouTube course playlists from around the world, with English, Hindi, Urdu, Arabic, and Spanish sections.\n\n" +
+            "Skillvexa is a learning app where you can build skills from YouTube course playlists from around the world, with 10 language sections: English, Hindi, Urdu, Arabic, Spanish, French, German, Portuguese, Bengali, and Indonesian.\n\n" +
             "Every course is a YouTube playlist, and the channel name is clearly shown on every course. Videos play in the official YouTube player.\n\n" +
             "Skillvexa does not award degrees or accredited qualifications. It is made for learning: enroll in a course, complete the lessons, track your progress, and check your understanding with the final quiz.\n\n" +
             "Learn Skills. Build Your Future."),
@@ -127,15 +129,15 @@ class NavActions(
 
 @Composable
 fun BottomNav(current: String, nav: NavActions) {
-    // Labels under icons, promotional design (v2.9).
+    // Icons only, no text labels (Fayyaz order 2027-01-01).
     NavigationBar(containerColor = Color.White) {
-        val colors = NavigationBarItemDefaults.colors(selectedIconColor = Purple, selectedTextColor = Purple,
-            indicatorColor = Color(0xFFEDE9FE), unselectedIconColor = Navy, unselectedTextColor = Navy)
-        NavigationBarItem(current == "home", nav.home, icon = { Icon(Icons.Default.Home, "Home") }, label = { Text("Home", fontSize = 11.sp) }, colors = colors)
-        NavigationBarItem(current == "categories", nav.categories, icon = { Icon(Icons.Default.Category, "Categories") }, label = { Text("Categories", fontSize = 11.sp) }, colors = colors)
-        NavigationBarItem(current == "enrolled", nav.enrolled, icon = { Icon(Icons.Default.School, "Courses") }, label = { Text("Courses", fontSize = 11.sp) }, colors = colors)
-        NavigationBarItem(current == "ai", nav.ai, icon = { Icon(Icons.Default.SmartToy, "AI Tutor") }, label = { Text("AI Tutor", fontSize = 11.sp) }, colors = colors)
-        NavigationBarItem(current == "menu", nav.menu, icon = { Icon(Icons.Default.Menu, "More") }, label = { Text("More", fontSize = 11.sp) }, colors = colors)
+        val colors = NavigationBarItemDefaults.colors(selectedIconColor = Purple,
+            indicatorColor = Color(0xFFEDE9FE), unselectedIconColor = Navy)
+        NavigationBarItem(current == "home", nav.home, icon = { Icon(Icons.Default.Home, "Home") }, colors = colors, alwaysShowLabel = false)
+        NavigationBarItem(current == "categories", nav.categories, icon = { Icon(Icons.Default.Category, "Categories") }, colors = colors, alwaysShowLabel = false)
+        NavigationBarItem(current == "enrolled", nav.enrolled, icon = { Icon(Icons.Default.School, "Courses") }, colors = colors, alwaysShowLabel = false)
+        NavigationBarItem(current == "ai", nav.ai, icon = { Icon(Icons.Default.SmartToy, "AI Tutor") }, colors = colors, alwaysShowLabel = false)
+        NavigationBarItem(current == "menu", nav.menu, icon = { Icon(Icons.Default.Menu, "More") }, colors = colors, alwaysShowLabel = false)
     }
 }
 
@@ -253,12 +255,12 @@ fun CategoriesScreen(store: Store, nav: NavActions, lang: String, onLang: (Strin
                 item {
                     Text("Language section", fontWeight = FontWeight.Bold, color = Navy)
                     Row(
-                        Modifier.padding(vertical = 6.dp),
+                        Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Seed.languages.forEach { l ->
                             FilterChip(lang == l, { onLang(l); Analytics.languageSection(l) },
-                                label = { Text(if (l == "All") "🌍 All" else l) })
+                                label = { Text(if (l == "All") "🌍 All" else l, maxLines = 1, softWrap = false) })
                         }
                     }
                     Text("Choose Your Path - 12 categories, 100% free courses.",

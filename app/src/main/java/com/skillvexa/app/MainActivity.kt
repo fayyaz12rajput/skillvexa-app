@@ -337,14 +337,24 @@ class MainActivity : ComponentActivity() {
         } else { busy = false; msg = "Google sign-in was canceled." }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Image(painterResource(R.drawable.logo_text), null, Modifier.fillMaxWidth().height(110.dp), contentScale = ContentScale.Fit)
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(DeepNavy, Navy, Purple)))
+        .verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.Center) {
+        Image(painterResource(R.drawable.logo_full), null, Modifier.fillMaxWidth().height(120.dp), contentScale = ContentScale.Fit)
+        Text("Learn Anything, 100% Free", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp,
+            modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("LEARN  •  GROW  •  SUCCEED", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+            modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(18.dp))
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)) {
+        Column(Modifier.padding(20.dp)) {
         Text(if (signup) "Create account" else "Welcome back", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Navy)
         Text("Your Gmail address is your username.", color = Color.Gray); Spacer(Modifier.height(16.dp))
         if (signup) OutlinedTextField(name, { name = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(email, { email = it.trim() }, label = { Text("Gmail") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(pass, { pass = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
-        if (msg.isNotBlank()) Text(msg, color = MaterialTheme.colorScheme.error)
+        if (msg.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(msg, color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
         Spacer(Modifier.height(12.dp))
         Button(onClick = {
             if (email.isBlank() || pass.length < 6) { msg = "Enter your Gmail address and a password of at least 6 characters."; return@Button }
@@ -359,16 +369,23 @@ class MainActivity : ComponentActivity() {
         }, Modifier.fillMaxWidth().height(52.dp), enabled = !busy) { Text(if (signup) "Sign up" else "Login") }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = {
-            if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) { msg = "Google sign-in is not available yet. Please sign in with your Gmail address."; return@OutlinedButton }
-            busy = true
+            // Web client ID: CI secret if set, else the one Firebase generated
+            // into resources from google-services.json (default_web_client_id).
+            val webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.ifBlank {
+                try { ctx.getString(R.string.default_web_client_id) } catch (e: Exception) { "" }
+            }
+            if (webClientId.isBlank()) { msg = "Google sign-in is not available yet. Please sign in with your Gmail address."; return@OutlinedButton }
+            busy = true; msg = ""
             val opts = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                .requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID).requestEmail().build()
+                .requestIdToken(webClientId).requestEmail().build()
             googleLauncher.launch(GoogleSignIn.getClient(ctx, opts).signInIntent)
         }, Modifier.fillMaxWidth().height(52.dp), enabled = !busy) { Text("Continue with Google") }
         TextButton(onClick = { signup = !signup }) { Text(if (signup) "Already have an account? Log in" else "New to Skillvexa? Sign up") }
         OutlinedButton(onClick = onGuest, Modifier.fillMaxWidth().height(50.dp)) { Text("Continue as Guest") }
         Text("Browse courses as a guest. Your progress will be saved on this device only.", color = Color.Gray, fontSize = 12.sp)
         LegalLinks()
+        }
+        }
     }
 }
 
@@ -512,7 +529,7 @@ class MainActivity : ComponentActivity() {
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Seed.languages.forEach { l ->
-                        FilterChip(lang == l, { lang = l; onLangChange(l); Analytics.languageSection(l) }, label = { Text(if (l == "All") "🌍 All Languages" else l) })
+                        FilterChip(lang == l, { lang = l; onLangChange(l); Analytics.languageSection(l) }, label = { Text(if (l == "All") "🌍 All Languages" else l, maxLines = 1, softWrap = false) })
                     }
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -521,7 +538,7 @@ class MainActivity : ComponentActivity() {
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Seed.categories.forEach { c ->
-                        FilterChip(cat == c, { cat = c; Analytics.categorySelect(c) }, label = { Text(c) }, leadingIcon = { Icon(categoryIcon(c), null, Modifier.size(16.dp)) })
+                        FilterChip(cat == c, { cat = c; Analytics.categorySelect(c) }, label = { Text(c, maxLines = 1, softWrap = false) }, leadingIcon = { Icon(categoryIcon(c), null, Modifier.size(16.dp)) })
                     }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -529,7 +546,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         live -> "Live YouTube courses • ${if (lang == "All") "All languages" else lang} • $cat"
                         YouTubeApi.hasKey -> "Curated catalog • ${courses.size} courses"
-                        else -> "Showing ${Seed.courses.size} curated courses in English, Hindi, Urdu, Arabic, and Spanish."
+                        else -> "Showing ${Seed.courses.size} curated courses in 10 languages."
                     }, color = Color.Gray, fontSize = 12.sp)
             }
             item { BannerAd(); SquareAd() } // v2.8 middle banner + square, always present
@@ -1267,10 +1284,13 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
 
 @Composable fun LegalLinks() {
     val ctx = LocalContext.current
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(onClick = { Fallback.openFirst(ctx, Urls.PRIVACY, "Privacy Policy") }) { Text("Privacy Policy") }
-        TextButton(onClick = { Fallback.openFirst(ctx, Urls.TERMS, "Terms") }) { Text("Terms") }
-        TextButton(onClick = { Fallback.openFirst(ctx, Urls.DELETE_ACCOUNT, "Delete Account page") }) { Text("Delete Account") }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { Fallback.openFirst(ctx, Urls.PRIVACY, "Privacy Policy") },
+            contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Privacy Policy", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        TextButton(onClick = { Fallback.openFirst(ctx, Urls.TERMS, "Terms") },
+            contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Terms", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        TextButton(onClick = { Fallback.openFirst(ctx, Urls.DELETE_ACCOUNT, "Delete Account page") },
+            contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Delete Account", fontSize = 12.sp, maxLines = 1, softWrap = false) }
     }
 }
 
@@ -1359,7 +1379,7 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
                 Text(if (busy) "Deleting..." else "Delete Account & Data")
             }
-            if (msg.isNotBlank()) Text(msg, color = MaterialTheme.colorScheme.error)
+            if (msg.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(msg, color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
             Text("Deleting your account removes your profile, enrollments, progress, and quiz scores " +
                 "from our servers and this device. This cannot be undone.",
                 color = Color.Gray, fontSize = 13.sp)
