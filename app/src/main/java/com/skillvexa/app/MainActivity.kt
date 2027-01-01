@@ -307,48 +307,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun Splash() {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(DeepNavy, Navy, Purple))).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.logo_full), null, Modifier.size(260.dp), contentScale = ContentScale.Fit)
-        Spacer(Modifier.height(16.dp))
-        Text("Learn Anything, 100% Free", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-        Text("LEARN  •  GROW  •  SUCCEED", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-    }
-}
-
-@Composable fun AuthScreen(store: Store, onDone: () -> Unit, onGuest: () -> Unit) {
-    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
-    var email by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }; var signup by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
-
-    val googleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            try {
-                val account = GoogleSignIn.getSignedInAccountFromIntent(res.data).getResult(ApiException::class.java)
-                val cred = GoogleAuthProvider.getCredential(account.idToken, null)
-                FirebaseAuth.getInstance().signInWithCredential(cred).addOnCompleteListener { t ->
-                    busy = false
-                    if (t.isSuccessful) {
-                        store.email = account.email ?: ""; if (store.fullName.isBlank()) store.fullName = account.displayName ?: ""
-                        store.syncProfile(); Analytics.login("google"); onDone()
-                    } else msg = "Google login fail: ${t.exception?.message}"
-                }
-            } catch (e: Exception) { busy = false; msg = "Google login fail: ${e.message}" }
-        } else { busy = false; msg = "Google sign-in was canceled." }
-    }
-
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(DeepNavy, Navy, Purple)))
-        .verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.Center) {
-        Image(painterResource(R.drawable.logo_full), null, Modifier.fillMaxWidth().height(120.dp), contentScale = ContentScale.Fit)
-        Text("Learn Anything, 100% Free", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp,
-            modifier = Modifier.align(Alignment.CenterHorizontally))
-        Text("LEARN  •  GROW  •  SUCCEED", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
-            modifier = Modifier.align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(18.dp))
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)) {
-        Column(Modifier.padding(20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
+        Image(painterResource(R.drawable.logo_text), null, Modifier.fillMaxWidth().height(110.dp), contentScale = ContentScale.Fit)
         Text(if (signup) "Create account" else "Welcome back", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Navy)
         Text("Your Gmail address is your username.", color = Color.Gray); Spacer(Modifier.height(16.dp))
         if (signup) OutlinedTextField(name, { name = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth())
@@ -387,8 +347,6 @@ class MainActivity : ComponentActivity() {
         OutlinedButton(onClick = onGuest, Modifier.fillMaxWidth().height(50.dp)) { Text("Continue as Guest") }
         Text("Browse courses as a guest. Your progress will be saved on this device only.", color = Color.Gray, fontSize = 12.sp)
         LegalLinks()
-        }
-        }
     }
 }
 
