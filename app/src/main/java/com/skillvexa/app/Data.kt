@@ -345,9 +345,9 @@ object YouTubeApi {
         // If every search fails, return the seed course so the screen
         // shows a clear message with Retry instead of a blank page.
         // Max 2 searches (was 3); quota errors stop immediately.
-        val found = searchPlaylists(course.searchQuery, course.category, course.language).courses.firstOrNull()
+        val found = (searchPlaylists(course.searchQuery, course.category, course.language).courses.firstOrNull()
             ?: if (lastError == ApiError.QUOTA) null
-               else searchPlaylists("${course.title} ${course.channel}", course.category, course.language).courses.firstOrNull()
+               else searchPlaylists("${course.title} ${course.channel}", course.category, course.language).courses.firstOrNull())
             ?: return course
         val resolved = found.copy(
             title = course.title, category = course.category, language = course.language,
