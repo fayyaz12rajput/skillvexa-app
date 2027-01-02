@@ -307,11 +307,14 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun Splash() {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(DeepNavy, Navy, Purple))).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.logo_full), null, Modifier.size(260.dp), contentScale = ContentScale.Fit)
-        Spacer(Modifier.height(16.dp))
-        Text("Learn Anything, 100% Free", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-        Text("LEARN  •  GROW  •  SUCCEED", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    Column(Modifier.fillMaxSize().background(Color.White).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        Image(painterResource(R.drawable.logo_splash), null, Modifier.size(280.dp), contentScale = ContentScale.Fit)
+        Spacer(Modifier.height(8.dp))
+        Text("Learn Anything", color = Navy, fontWeight = FontWeight.Bold, fontSize = 30.sp)
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.clip(RoundedCornerShape(50.dp)).background(Gold).padding(horizontal = 28.dp, vertical = 10.dp)) {
+            Text("100% Free", color = Navy, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        }
     }
 }
 
