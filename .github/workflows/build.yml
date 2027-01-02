@@ -1,4 +1,4 @@
-name: Build Skillvexa
+name: Build SkillVexa
 on:
   push: { branches: [main] }
   workflow_dispatch:
