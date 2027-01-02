@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
         try { YouTubeApi.init(this) } catch (e: Exception) { }
         try { Ads.init(this) } catch (e: Exception) { }
         deepLink.value = intent?.data
-        setContent { SkillvexaTheme { UpdateGate { App(deepLink.value) { deepLink.value = null } } } }
+        setContent { SkillVexaTheme { UpdateGate { App(deepLink.value) { deepLink.value = null } } } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable fun SkillvexaTheme(content: @Composable () -> Unit) {
+@Composable fun SkillVexaTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = lightColorScheme(primary = Purple, secondary = Cyan, background = LightBg, surface = Color.White, onBackground = Charcoal, onSurface = Charcoal), content = content)
 }
 
@@ -251,7 +251,7 @@ class MainActivity : ComponentActivity() {
             Screen.Splash -> Splash()
             Screen.Auth -> AuthScreen(store,
                 onDone = {
-                    if (store.fullName.isBlank()) screen = Screen.Profile
+                    if (android.os.Build.VERSION.SDK_INT >= 33) { try { notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) } catch (e: Exception) { } }; try { DailyReminderWorker.schedule(ctx) } catch (e: Exception) { }; if (store.fullName.isBlank()) screen = Screen.Profile
                     else { screen = Screen.Home; pendingDeep?.let { applyDeep(it); pendingDeep = null } }
                 },
                 onGuest = {
@@ -386,7 +386,7 @@ class MainActivity : ComponentActivity() {
                 .requestIdToken(webClientId).requestEmail().build()
             googleLauncher.launch(GoogleSignIn.getClient(ctx, opts).signInIntent)
         }, Modifier.fillMaxWidth().height(52.dp), enabled = !busy) { Text("Continue with Google") }
-        TextButton(onClick = { signup = !signup }) { Text(if (signup) "Already have an account? Log in" else "New to Skillvexa? Sign up") }
+        TextButton(onClick = { signup = !signup }) { Text(if (signup) "Already have an account? Log in" else "New to SkillVexa? Sign up") }
         OutlinedButton(onClick = onGuest, Modifier.fillMaxWidth().height(50.dp)) { Text("Continue as Guest") }
         Text("Browse courses as a guest. Your progress will be saved on this device only.", color = Color.Gray, fontSize = 12.sp)
         LegalLinks()
@@ -468,9 +468,9 @@ class MainActivity : ComponentActivity() {
         } else loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" }, explicitSearch = query.isNotBlank())
     }
 
-    SkillvexaDrawer(store, nav) { openDrawer ->
+    SkillVexaDrawer(store, nav) { openDrawer ->
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Skillvexa", fontWeight = FontWeight.Bold, color = Navy) },
+        TopAppBar(title = { Text("SkillVexa", fontWeight = FontWeight.Bold, color = Navy) },
             navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } },
             actions = {
             IconButton(onClick = nav.ai) { Icon(Icons.Default.SmartToy, "AI Tutor", tint = Purple) }
@@ -632,7 +632,7 @@ fun categoryIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector 
  * More Courses (v2.7): when the API quota/cache cannot serve an
  * explicit search, more course results open automatically in an
  * in-app WebView. Intent/market/app schemes are intercepted so the
- * user never leaves Skillvexa; Back steps back in the WebView
+ * user never leaves SkillVexa; Back steps back in the WebView
  * first, then returns to Home.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -670,7 +670,7 @@ fun categoryIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector 
                         val url = rawUrl.trim()
                         if (url.startsWith("intent://") || url.startsWith("market://") ||
                             url.startsWith("vnd.youtube:") || url.startsWith("youtube:")) {
-                            view.loadUrl(searchUrl) // stay inside Skillvexa
+                            view.loadUrl(searchUrl) // stay inside SkillVexa
                             return true
                         }
                         return false // https pages load inside the app
@@ -866,7 +866,7 @@ private class PlayerBridge(
 
 /**
  * Loads the official YouTube IFrame API player full-frame inside the
- * WebView. Base URL is the Skillvexa site and origin its domain so the
+ * WebView. Base URL is the SkillVexa site and origin its domain so the
  * embed is not rejected (Error 153 / black screen) the way a bare
  * loadUrl(embed) or a mismatched origin is. Ready/error are reported
  * through the JS bridge so the UI can show loading/error text.
@@ -1084,7 +1084,7 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
                     onError = { code -> post {
                         // 101/150/152 = owner disabled embedding:
                         // fall back to the in-app watch page (same
-                        // WebView, stays inside Skillvexa).
+                        // WebView, stays inside SkillVexa).
                         if (code.filter { it.isDigit() } in listOf("101", "150", "152")) {
                             fallback = true; playerState = "fallback"
                         } else if (playerState != "ready" && playerState != "fallback") playerState = "error"
@@ -1163,7 +1163,7 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun EnrolledScreen(store: Store, nav: NavActions, enrollments: Map<String, Enrollment>, onBack: () -> Unit, onCourse: (Enrollment) -> Unit) {
-    SkillvexaDrawer(store, nav) { openDrawer ->
+    SkillVexaDrawer(store, nav) { openDrawer ->
     Scaffold(topBar = { TopAppBar(title = { Text("My Enrolled Courses", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } }) },
         bottomBar = { Column { BannerAd(); BottomNav("enrolled", nav) } }) { pad ->
@@ -1235,7 +1235,7 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
     var input by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     var messages by remember(courseTitle, videoTitle) {
         mutableStateOf(listOf(ChatMsg(false,
-            if (courseTitle.isBlank()) "Hello! I am the Skillvexa AI Tutor. Ask me anything about your course."
+            if (courseTitle.isBlank()) "Hello! I am the SkillVexa AI Tutor. Ask me anything about your course."
             else "Hello! Ask me anything about '${courseTitle}'${if (videoTitle.isNotBlank()) " / '$videoTitle'" else ""}, and I will explain it step by step.")))
     }
     val scope = rememberCoroutineScope()
@@ -1376,8 +1376,8 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
             OutlinedButton(onClick = { activity?.let { Ads.showPrivacyOptions(it) } }, Modifier.fillMaxWidth()) {
                 Text("Ad Privacy Choices")
             }
-            Text("Skillvexa courses belong to their YouTube channels, and credit is shown on every course. " +
-                "Videos play in the official YouTube player. Skillvexa does not award degrees or accredited qualifications.",
+            Text("SkillVexa courses belong to their YouTube channels, and credit is shown on every course. " +
+                "Videos play in the official YouTube player. SkillVexa does not award degrees or accredited qualifications.",
                 color = Color.Gray, fontSize = 13.sp)
             HorizontalDivider()
             OutlinedButton(onClick = onLogout, Modifier.fillMaxWidth().height(50.dp)) { Text("Logout") }
@@ -1395,7 +1395,7 @@ private fun <T> List<T>.countIndexed(pred: (Int, T) -> Boolean) = withIndex().co
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Delete your account?") },
-        text = { Text("Your Skillvexa account and all learning data will be permanently deleted.") },
+        text = { Text("Your SkillVexa account and all learning data will be permanently deleted.") },
         confirmButton = {
             TextButton(onClick = { confirm = false; deleteAccount() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
         },
