@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
         try { YouTubeApi.init(this) } catch (e: Exception) { }
         try { Ads.init(this) } catch (e: Exception) { }
         deepLink.value = intent?.data
-        setContent { SkillVexaTheme { UpdateGate { App(deepLink.value) { deepLink.value = null } } } }
+        setContent { SkillvexaTheme { UpdateGate { App(deepLink.value) { deepLink.value = null } } } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable fun SkillVexaTheme(content: @Composable () -> Unit) {
+@Composable fun SkillvexaTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = lightColorScheme(primary = Purple, secondary = Cyan, background = LightBg, surface = Color.White, onBackground = Charcoal, onSurface = Charcoal), content = content)
 }
 
@@ -468,7 +468,7 @@ class MainActivity : ComponentActivity() {
         } else loadLive(query.ifBlank { Seed.categoryQueries[cat] ?: "full course" }, explicitSearch = query.isNotBlank())
     }
 
-    SkillVexaDrawer(store, nav) { openDrawer ->
+    SkillvexaDrawer(store, nav) { openDrawer ->
     Scaffold(topBar = {
         TopAppBar(title = { Text("SkillVexa", fontWeight = FontWeight.Bold, color = Navy) },
             navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } },
@@ -1163,7 +1163,7 @@ private fun handleFallbackUrl(view: WebView, rawUrl: String, videoId: String): B
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun EnrolledScreen(store: Store, nav: NavActions, enrollments: Map<String, Enrollment>, onBack: () -> Unit, onCourse: (Enrollment) -> Unit) {
-    SkillVexaDrawer(store, nav) { openDrawer ->
+    SkillvexaDrawer(store, nav) { openDrawer ->
     Scaffold(topBar = { TopAppBar(title = { Text("My Enrolled Courses", color = Navy, fontWeight = FontWeight.Bold) },
         navigationIcon = { IconButton(onClick = openDrawer) { Icon(Icons.Default.Menu, "Menu") } }) },
         bottomBar = { Column { BannerAd(); BottomNav("enrolled", nav) } }) { pad ->
