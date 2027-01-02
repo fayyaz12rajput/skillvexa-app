@@ -13,12 +13,12 @@ class DailyReminderWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, 
         val pending = store.enrollments().values.filter { it.percent < 100 }
         if (pending.isNotEmpty()) {
             val nm = applicationContext.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel("skillvexa_reminders", "Course reminders", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel("skillvexa_reminders", "SkillVexa course reminders", NotificationManager.IMPORTANCE_DEFAULT))
             val first = pending.first()
             val notif = NotificationCompat.Builder(applicationContext, "skillvexa_reminders")
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Skillvexa: Keep learning")
-                .setContentText("${first.title} is ${first.percent}% complete. Continue learning today!")
+                .setContentTitle("SkillVexa: Daily progress")
+                .setContentText("${first.title} - you have completed ${first.percent}% of this course. Continue learning today on SkillVexa!")
                 .setAutoCancel(true).build()
             try { nm.notify(1001, notif) } catch (e: SecurityException) { }
         }
